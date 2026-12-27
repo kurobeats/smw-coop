@@ -533,12 +533,15 @@ pullpc
 
 PickDeath:
 		LDA $0DB4
-		BPL .notgameover
+		BMI .gameover
+		LDA $0DB3
+		BEQ .notgameover
 		LDA $0DB5
-		BPL .notgameover
-		JML $80D0DD
+		BMI .gameover
 	.notgameover
 		JML $80D0E6
+	.gameover
+		JML $80D0DD
 
 
 LuigiOWLives:				; Stripe Image Bullshit -- though it's additional bullshit I didn't comment this the first time through

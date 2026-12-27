@@ -476,7 +476,7 @@ DW Sprite4F
 DW HurtOnly
 DW Sprite2A
 DW Sprite4F
-DW Sprite53
+DW Sprite2C
 DW FriendTouch
 DW Sprite4F
 DW SpringBoardTouch
@@ -1343,8 +1343,22 @@ RTS
 Sprite2B:
 RTS
 
-Sprite2C:
-RTS
+Sprite2C:			; Yoshi egg
+    LDA $187B,y
+    BEQ .ret
+    PHX
+    TYX
+    LDA #$00
+    STA $187B,x
+    JSL $01F751
+    LDA #$2D
+    LDY $18E2
+    BEQ +
+    LDA #$78
++   STA $151C,x
+    PLX
+.ret
+    RTS
 
 Sprite2D:
 RTS

@@ -289,11 +289,31 @@ STA $9D
 STA $1496
 RTS
 .mariookay
+LDA $0DB5
+BMI .luigiGameOver
 LDA #$A0				; Do this if mario is not dead
 STA $0F66				; Set bubble respawn timer
 LDA #$23
 STA $1DF9				; Play pwoooooo sound effect
 .end
+RTS
+.luigiGameOver
+LDA #$80
+STA $0DD5				; OWLevelExitMode
+LDA $1B9B				; RemoveYoshiFlag
+BNE +
+STZ $0DC1				; CarryYoshiThruLvls
++
+LDA #$0A				; BGM_GAMEOVER
+STA $1DFB
+LDA #$14				; "GAME OVER" message
+STA $143B
+LDA #$C0
+STA $143C
+LDA #$FF
+STA $143D
+LDA #$15				; GameMode = FadeToGameOver
+STA $0100
 RTS
 
 KillBoth:

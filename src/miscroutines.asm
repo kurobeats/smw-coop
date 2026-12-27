@@ -74,6 +74,8 @@ UpdateSpdY:
 LDA $0DB9
 BIT #$04
 BNE .underwater
+LDA $0F6B			; cape flight handles gravity itself
+BNE .underwater
 LDY #$01
 LDA $0DA3
 ORA $0DA5
@@ -158,6 +160,11 @@ STA $9D
 endif
 
 
+STZ $0F6B
+STZ $0F6C
+STZ $0F6E
+STZ $0F6F
+STZ $0F71
 LDA #$04
 STA $1DF9
 LDA #$18
@@ -206,6 +213,11 @@ DEC $0DB5				; Decrease lives
 LDA #$0C
 TRB $0F63				; Mark p2 dead
 STZ $0DB9				; Clear misc. flags
+STZ $0F6B
+STZ $0F6C
+STZ $0F6E
+STZ $0F6F
+STZ $0F71
 PLX
 LDA $0F63
 BIT #$02

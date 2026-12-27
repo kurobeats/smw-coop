@@ -446,12 +446,12 @@ DW Sprite0B
 DW Sprite0C
 DW Sprite0D
 DW Sprite0E
-DW Sprite0F
+DW StompEnemy
 DW Sprite10
 DW Sprite11
 DW Sprite12
-DW Sprite41
-DW Sprite41
+DW SpinyEnemy
+DW SpinyEnemy
 DW Sprite4F
 DW Sprite4F
 DW Sprite47
@@ -459,10 +459,10 @@ DW Sprite47
 DW Sprite19
 DW Sprite4F
 DW Sprite1B
-DW Sprite1C
-DW Sprite41
-DW Sprite1E
-DW Sprite1F
+DW FallingEnemy
+DW SpinyEnemy
+DW StompEnemy
+DW StompEnemy
 DW Sprite4F
 DW Sprite21
 DW Sprite22
@@ -474,11 +474,11 @@ DW Sprite4F
 DW Sprite4F
 DW Sprite29
 DW Sprite2A
-DW Sprite2B
+DW Sprite4F
 DW Sprite2C
 DW Sprite2D
 DW Sprite4F
-DW Sprite2F
+DW SpringBoardTouch
 DW Sprite30
 DW Sprite31
 DW Sprite32
@@ -497,9 +497,9 @@ DW Sprite3E
 DW Sprite3F
 DW Sprite40
 DW Sprite41
-DW Sprite42
-DW Sprite43
-DW Sprite44
+DW Sprite41
+DW Sprite41
+DW FallingEnemy
 DW Sprite45
 DW Sprite91
 DW Sprite47
@@ -512,37 +512,37 @@ DW Sprite4D
 DW Sprite4E
 DW Sprite4F
 DW Sprite4F
-DW Sprite51
+DW StompEnemy
 DW Sprite52
 DW Sprite53
 DW Sprite54
 DW Sprite55
-DW Sprite56
+DW SimplePlatform
 DW Sprite57
-DW Sprite58
+DW SimplePlatform
 DW Sprite59
 DW Sprite5A
-DW Sprite5B
-DW Sprite5C
+DW SimplePlatform
+DW SimplePlatform
 DW Sprite5D
-DW Sprite5E
+DW SimplePlatform
 DW Sprite5F
 DW Sprite60
-DW Sprite61
+DW SimplePlatform
 DW Sprite62
 DW Sprite63
-DW Sprite64
+DW SimplePlatform
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
 DW Sprite69
 DW Sprite6A
-DW Sprite6B
-DW Sprite6C
+DW SpringBoardTouch
+DW SpringBoardTouch
 DW Sprite6D
-DW Sprite6E
-DW Sprite6F
+DW StompEnemy
+DW StompEnemy
 DW Sprite70
 DW Sprite71
 DW Sprite72
@@ -557,7 +557,7 @@ DW Sprite7A
 DW Sprite7B
 DW Sprite7C
 DW Sprite7D
-DW Sprite7E
+DW Sprite45
 DW Sprite78
 DW Sprite80
 DW Sprite81
@@ -565,7 +565,7 @@ DW Sprite82
 DW Sprite83
 DW Sprite84
 DW Sprite85
-DW Sprite86
+DW StompEnemy
 DW Sprite87
 DW Sprite88
 DW Sprite89
@@ -574,7 +574,7 @@ DW Sprite8B
 DW Sprite8C
 DW Sprite8D
 DW Sprite8E
-DW Sprite8F
+DW SimplePlatform
 DW Sprite90
 DW Sprite91
 DW Sprite91
@@ -586,14 +586,14 @@ DW Sprite91
 DW Sprite91
 DW Sprite4F
 DW Sprite4F
-DW Sprite9B
+DW StompEnemy
 DW Sprite9C
 DW Sprite9D
 DW Sprite4F
-DW Sprite9F
+DW Sprite4F
 DW SpriteA0
-DW SpriteA1
-DW SpriteA2
+DW Sprite4F
+DW StompEnemy
 DW SpriteA3
 DW Sprite4F
 DW Sprite4F
@@ -603,9 +603,9 @@ DW Sprite4F
 DW Sprite4F
 DW Sprite4F
 DW SpriteAB
-DW SpriteAC
-DW SpriteAD
-DW SpriteAE
+DW Sprite4F
+DW Sprite4F
+DW Sprite4F
 DW SpriteAF
 DW SpriteB0
 DW SpriteB1
@@ -614,27 +614,137 @@ DW Sprite4F
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
-DW SpriteB7
-DW SpriteB8
+DW SimplePlatform
+DW SimplePlatform
 DW SpriteB9
-DW SpriteBA
-DW SpriteBB
+DW SimplePlatform
+DW Sprite41
 DW SpriteBC
 DW Sprite00
 DW Sprite23
-DW SpriteBF
-DW SpriteC0
-DW SpriteC1
+DW StompEnemy
+DW SimplePlatform
+DW Sprite41
 DW Sprite4F
 DW Sprite4F
-DW SpriteC4
-DW SpriteC5
+DW SimplePlatform
+DW Sprite4F
 DW SpriteC6
 DW SpriteC7
 DW SpriteC8
 DW SpriteC9
 DW SpriteCA
 
+
+
+
+; Springboards: bounce Luigi when he lands on top.
+SpringBoardTouch:
+    LDA $1570,x
+    BEQ +
+    RTS
++   LDA #$00
+    JSR LocateContact
+    BEQ .end
+    LDA $AA,x
+    BMI .end
+    LDA $1540,y
+    BEQ .trigger
+    CMP #$07
+    BCS .end
+    LDA $0DA5
+    BMI .spinbounce
+    LDA $0DA3
+    BMI .jumpbounce
+    LDA #$B0
+    BRA +
+.spinbounce
+    LDA #$01
+    TSB $0DB9
+.jumpbounce
+    LDA #$80
++
+    STA $AA,x
+    LDA #$00
+    STA $1540,y
+.end
+    RTS
+.trigger
+    LDA #$11
+    STA $1540,y
+    RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;  Shared interactions for sprites Luigi had no handler for
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+; Regular stompable enemy: squashed by a stomp, killed by a spin jump
+; or a star, hurts Luigi on side contact.
+StompEnemy:
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$03
+    JSR BounceSquash
+    LDA #$20
+    STA $1540,y
+    LDA #$00
+    STA $00B6,y
+    STA $00AA,y
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
+
+; Stompable enemy whose corpse falls off screen (bullets etc.).
+FallingEnemy:
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$02
+    JSR BounceSquash
+    LDA #$00
+    STA $00B6,y
+    STA $00AA,y
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
+
+; Can't be stomped: hurts on contact, a spin jump from above kills it.
+SpinyEnemy:
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BEQ .hurt
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
 
 Sprite00:		;Shelless green koopa and others
@@ -895,8 +1005,35 @@ RTS
 .koopanumbers
 db $04,$04,$05,$05,$07
 
-Sprite0D:		;keyhole
-RTS
+Sprite0D:		;Bob-omb
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $14C8,y
+    CMP #$08
+    BEQ +
+    JMP GKoopaShell
++
+    LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$09                ; stunned, then explodes
+    JSR BounceSquash
+    LDA #$FF
+    STA $1540,y
+    LDA #$00
+    STA $00B6,y
+    STA $00AA,y
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
 Sprite0E:
 RTS
@@ -905,10 +1042,62 @@ Sprite0F:
 RTS
 
 Sprite10:
-RTS
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$0F                ; loses its wings, becomes a Goomba
+    STA $009E,y
+    PHX
+    TYX
+    JSL $07F7D2
+    PLX
+    LDA #$04
+    STA $154C,y
+    LDA #$08
+    JSR BounceSquash
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
-Sprite11:
-RTS
+Sprite11:		;Buzzy Beetle
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $14C8,y
+    CMP #$08
+    BEQ +
+    JMP GKoopaShell
++
+    LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$09                ; knocked into a shell
+    JSR BounceSquash
+    LDA #$FF
+    STA $1540,y
+    LDA #$00
+    STA $00B6,y
+    STA $00AA,y
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
 Sprite12:
 RTS
@@ -1068,13 +1257,63 @@ STA $14AE
 RTS
 
 Sprite3F:
-RTS
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$0F                ; loses its wings, becomes a Goomba
+    STA $009E,y
+    PHX
+    TYX
+    JSL $07F7D2
+    PLX
+    LDA #$04
+    STA $154C,y
+    LDA #$08
+    JSR BounceSquash
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
 Sprite40:
-RTS
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BNE .spin
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    LDA #$0D                ; loses its wings, becomes a Bob-omb
+    STA $009E,y
+    PHX
+    TYX
+    JSL $07F7D2
+    PLX
+    LDA #$04
+    STA $154C,y
+    LDA #$08
+    JSR BounceSquash
+    RTS
+.spin
+    JSR SpinKillSprite
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
 
 Sprite41:
-RTS
+    JMP SolidSprite
 
 Sprite42:
 RTS
@@ -1086,7 +1325,15 @@ Sprite44:
 RTS
 
 Sprite45:
-RTS
+    LDA $0DBF
+    CMP #$63
+    BEQ +
+    INC $0DBF
++   LDA #$01
+    STA $1DFC
+    LDA #$00
+    STA $14C8,y
+    RTS
 
 			;diggin' chuck = chargin' chuck
 
@@ -1210,7 +1457,24 @@ Sprite52:
 RTS
 
 Sprite53:
-RTS
+    LDA $14C8,y
+    CMP #$08
+    BEQ +
+    JMP GKoopaShell
++         ; stunned/kicked/carried acts like a shell
+    LDA $0DA3
+    ORA $0DA5
+    BIT #$40                ; holding Y/X picks it up
+    BEQ .return
+    LDA #$0B
+    STA $14C8,y
+    JSR UpdatePosByCarry
+    LDA #$80
+    TSB $0DB9
+    LDA #$08
+    STA $154C,x
+.return
+    RTS
 
 Sprite54:			;rotating net door thing
 RTS

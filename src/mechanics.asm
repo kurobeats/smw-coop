@@ -16,6 +16,7 @@ BRA .endrunjump
 JSR Jumping
 JSR HandleDashTimer
 JSR Movement
+JSR CapeFlight
 JSR DoSlideSmoke
 .endrunjump
 JSR Fireballs
@@ -590,6 +591,12 @@ LDA $00D2BD,x
 LDX $0F65
 STA $AA,x
 INC $0F64
+LDA $163E,x			; cape flight takeoff: only from a full-speed run
+CMP #$70
+BCC +
+LDA #$50
+STA $0F71
++
 .end
 LDX $0F65
 RTS
@@ -1001,6 +1008,136 @@ LDA #$0A
 STA $1564,x
 .end
 RTS
+
+
+;;;;;;;;;
+;
+; Cape flight
+;
+; Port of the vanilla cape flight routine for Luigi.
+; RAM: $0F6B FlightPhase, $0F6C NextFlightPhase, $0F6D MaxStageOfFlight,
+;      $0F6E CapePumpTimer, $0F6F CapeFloatTimer, $0F71 TakeoffTimer
+;
+;;;;;;;;;
+
+CapeFlight:
+    LDX $0F65
+    LDA $0F6E
+    BEQ +
+    DEC $0F6E			; pump timer counts down every frame
++
+    LDA $1588,x
+    BIT #$04
+    BNE .reset			; on the ground: clear flight state
+    LDA $0F6B
+    BNE .flying
+
+    LDA $0F6A
+    AND #$04			; climbing
+    BNE .bail
+    LDA $0DB9
+    BIT #$01			; spin jumping
+    BNE .bail
+    BIT #$80			; carrying something
+    BNE .bail
+    AND #$18
+    CMP #$10			; has cape
+    BNE .bail
+    LDA $AA,x
+    BMI .bail			; only take off while falling or at the apex
+    LDA $0F71			; TakeoffTimer
+    BEQ .bail
+    LDA #$02
+    STA $00
+    BRA .advance
+.bail
+    RTS
+
+.reset
+    LDA #$00
+    STA $0F6B
+    STA $0F6C
+    STA $0F6D
+    STA $0F6E
+    STA $0F6F
+    STA $0F71
+    RTS
+
+.flying
+    LDA $0F6C			; work out the next flight phase
+    CMP #$04
+    BEQ .nopump
+    LDA #$03
+    LDY $AA,x
+    BMI .cand_set
+    LDA $0DA3
+    AND #$03
+    BNE .heldir
+    LDA $0F6B
+    CMP #$04
+    BCS .cand_set
+    LDA #$02
+    BRA .cand_set
+.heldir
+    LSR A
+    LDY $157C,x
+    BEQ +
+    EOR #$01
++
+    CMP $0F6C
+    BNE .cand_set
+    STA $00
+    BRA .nopump
+.cand_set
+    STA $00
+    BRA .advance
+.nopump
+    LDA $0F6E
+    BNE .after_advance
+.advance
+    LDA $0DA3
+    BIT #$40			; holding Y keeps pumping flight
+    BNE +
+    LDA #$04
+    STA $00
++
+    LDY $00
+    LDA $0F6B
+    CMP.w $00D7D4,y
+    BEQ .after_advance
+    CLC
+    ADC.w $00D7CF,y
+    STA $0F6B
+    LDA #$08
+    LDY $0F6D
+    CPY #$C8
+    BNE +
+    LDA #$02
++
+    STA $0F6E
+.after_advance
+    LDA $00
+    STA $0F6C
+    LDA $0F6B
+    BNE +
+    RTS
++
+    LDY $0F6B
+    LDA $AA,x
+    BPL .clampfall
+    CMP #$C8
+    BCS .clamped
+    LDA #$C8
+    BRA .clamped
+.clampfall
+    CMP.w $00D7C8,y
+    BCC .clamped
+    LDA.w $00D7C8,y
+.clamped
+    CLC
+    ADC.w $00D7A5+3,y
+    STA $AA,x
+    RTS
 
 KillMe:											;KILL IF SQUASHED
 LDA $1588,x

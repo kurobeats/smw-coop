@@ -298,6 +298,8 @@ STA $1DF9				; Play pwoooooo sound effect
 .end
 RTS
 .luigiGameOver
+LDA $0DB4
+BPL .staydead				; Mario still has lives, Luigi stays dead
 LDA #$80
 STA $0DD5				; OWLevelExitMode
 LDA $1B9B				; RemoveYoshiFlag
@@ -314,6 +316,8 @@ LDA #$FF
 STA $143D
 LDA #$15				; GameMode = FadeToGameOver
 STA $0100
+RTS
+.staydead
 RTS
 
 KillBoth:

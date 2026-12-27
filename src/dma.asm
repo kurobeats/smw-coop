@@ -221,6 +221,52 @@ BCC .loop4
 .skip3
 
 ;;
+;; Yoshi tiles for vanilla Yoshi drawing (Mario/free Yoshis):
+;; head -> tile 0x06, body -> tile 0x08
+;;
+SEP #$20
+LDA $187A
+ORA $18E2
+BEQ .novanillayoshi
+REP #$20
+LDY #$7E
+STY $4324
+LDA $0D8B
+STA $4322
+LDA #$6060
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+LDA $0D95
+STA $4322
+LDA #$6160
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+LDA $0D8D
+STA $4322
+LDA #$6080
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+LDA $0D97
+STA $4322
+LDA #$6180
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+.novanillayoshi
+REP #$20
+
+;;
 ;Mario's cape tile
 ;;
 
@@ -317,27 +363,47 @@ STY $420B                ; Execute DMA 2 - Bottom row
 .nocapeluigi
 
 ;;
-;; Yoshi's tiles for Luigi (head -> tile 0x24, body -> tile 0x26)
+;; Yoshi's tiles for our own Yoshi OAM drawing (head -> 0x24, body -> 0x26)
+;; Used for any status-8 Yoshi not drawn by vanilla (slot YoshiIsLoose-1).
 ;;
 SEP #$20
-LDX $0F65
-LDA $160E,x
-BNE .checky
-JMP .noyoshi
-.checky
+LDA $18E2
+BEQ .ys_novanilla
 DEC A
-TAY
-LDA $14C8,y
+STA $14C1
+BRA .ys_scaninit
+.ys_novanilla
+LDA #$FF
+STA $14C1
+.ys_scaninit
+LDX #$0B
+.ys_scan
+LDA $14C8,x
 CMP #$08
-BEQ .ok1
-JMP .noyoshi
-.ok1
-LDA $9E,y
+BCC .ys_next
+LDA $9E,x
 CMP #$35
-BEQ .ok2
+BNE .ys_next
+TXA
+CMP $14C1
+BNE .ys_ok
+LDY $0F65
+LDA $160E,y
+BEQ .ys_next
+DEC A
+STX $14C4
+CMP $14C4
+BNE .ys_next
+.ys_ok
+STX $14C4
+BRA .ys_found
+.ys_next
+DEX
+BPL .ys_scan
 JMP .noyoshi
-.ok2
-LDA $1602,y
+.ys_found
+LDX $14C4
+LDA $1602,x
 AND #$0F
 TAX
 PHX			; save frame

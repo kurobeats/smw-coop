@@ -108,6 +108,25 @@ org $01FFBF			; Bank 1 freespace
 EndLevel:
 JSR $C0E7
 RTL
+org $01FFC3
+YoshiMainHook:
+PHX
+LDX $0F65
+LDA $160E,x
+BEQ +
+DEC A
+STA $146C
+PLX
+CPX $146C
+BEQ ++
+JMP $EBCA
++
+PLX
+JMP $EBCA
+++
+RTS
+org $018636			; sprite main table entry 0x35 -> hook
+dw YoshiMainHook
 pullpc
 
 GoalWalk:
@@ -1235,12 +1254,9 @@ YoshiFollow:
     LDX $0F65
     LDA $160E,x
     BNE .notzero
+    JSR ExtraYoshiDraw
     RTS
 .notzero
-    LDA $187A			; vanilla PlayerRidingYoshi (Mario got it)
-    BEQ .ok1
-    JMP .clear
-.ok1
     LDA $160E,x
     DEC A
     TAY
@@ -1254,6 +1270,10 @@ YoshiFollow:
     BEQ .ok3
     JMP .clear
 .ok3
+    LDA $00C2,y
+    BEQ .ok4
+    JMP .clear
+.ok4
     LDA $0DA3
     BIT #$04			; holding down
     BEQ .ride
@@ -1299,6 +1319,7 @@ YoshiFollow:
 .setframe
     STA $1602,y
     JSR YoshiDraw
+    JSR ExtraYoshiDraw
     LDX $0F65
     RTS
 .walkframes
@@ -1433,6 +1454,105 @@ NetDoorPass:
     STA $AA,x
     RTS
 
+
+
+; Draw any status-8 Yoshi not drawn by vanilla (Luigi's ride is drawn above;
+; vanilla draws the slot in YoshiIsLoose). Also syncs Mario's ridden Yoshi.
+ExtraYoshiDraw:
+    LDA $18E2
+    BEQ .novanilla
+    DEC A
+    BRA +
+.novanilla
+    LDA #$FF
++
+    STA $14C1			; slot vanilla draws (or FF)
+    LDY #$0B
+.scan
+    LDA $14C8,y
+    CMP #$08
+    BEQ .is8
+    JMP .next
+.is8
+    LDA $9E,y
+    CMP #$35
+    BEQ .is35
+    JMP .next
+.is35
+    TYA
+    CMP $14C1
+    BNE .notv
+    JMP .next
+.notv
+    STY $14C4
+    LDX $0F65
+    LDA $160E,x
+    BEQ .notluigi
+    DEC A
+    CMP $14C4
+    BNE .notluigi
+    JMP .next
+.notluigi
+    LDY $14C4
+    LDA $00C2,y
+    BEQ .free
+    ; Mario's ridden Yoshi: sync to Mario position
+    LDA $157C,y
+    TAX
+    LDA $94
+    CLC
+    ADC.w .posx,x
+    STA $00E4,y
+    LDA $95
+    ADC.w .posxh,x
+    STA $14E0,y
+    LDA $96
+    CLC
+    ADC #$10
+    STA $00D8,y
+    LDA $97
+    ADC #$00
+    STA $14D4,y
+    LDA #$00
+    LDX $72
+    BEQ +
+    LDA #$04
+    BRA ++
++
+    LDA $7B
+    BEQ ++
+    LDA #$01
+++
+    STA $1602,y
+    LDA #$01
+    STA $187A
+    STA $0DC1
+    LDA $15F6,y
+    STA $13C7
+    LDA $157C,y
+    EOR #$01
+    STA $76
+    BRA .draw
+.free
+    LDY $14C4
+    LDA #$00
+    STA $1602,y
+.draw
+    LDY $14C4
+    PHY
+    JSR YoshiDraw
+    PLY
+.next
+    DEY
+    BMI .done
+    JMP .scan
+.done
+    LDX $0F65
+    RTS
+.posx
+    db $02,$FE
+.posxh
+    db $00,$FF
 
 ; Draw Yoshi (head tile 0x24, body tile 0x26) at his sprite OAM slot
 YoshiDraw:

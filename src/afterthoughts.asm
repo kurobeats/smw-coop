@@ -526,6 +526,72 @@ EndFixMarioLong:
 	.end
 		RTL
 
+
+; Yoshi ownership logic for two players: spawn/hatch a Yoshi unless both
+; players already have a Yoshi/baby Yoshi.
+NewYoshiEggCheck:
+		PHX
+		LDY #$00
+		LDX #$0B
+.loop
+		LDA $14C8,x
+		CMP #$08
+		BCC .next
+		LDA $9E,x
+		CMP #$35
+		BEQ .count
+		CMP #$2D
+		BNE .next
+.count
+		INY
+.next
+		DEX
+		BPL .loop
+		PLX
+		CPY #$02
+		BCS .oneup
+		LDY #$00
+		RTL
+.oneup
+		LDY #$01
+		RTL
+
+NewYoshiHatchCheck:
+		PHX
+		LDY #$00
+		LDX #$0B
+.loop
+		LDA $14C8,x
+		CMP #$08
+		BCC .next
+		LDA $9E,x
+		CMP #$35
+		BEQ .count
+		CMP #$2D
+		BNE .next
+.count
+		INY
+.next
+		DEX
+		BPL .loop
+		PLX
+		LDA #$78
+		CPY #$02
+		BCS .store
+		LDA #$2D
+.store
+		STA $151C,x
+		RTL
+
+pushpc
+org $0289DF			; Yoshi egg from block: count Yoshis
+JSL NewYoshiEggCheck
+NOP #24
+org $01F781			; level-placed Yoshi egg hatching
+JSL NewYoshiHatchCheck
+NOP #8
+pullpc
+
 pushpc
 org $00D0D8
 JML PickDeath

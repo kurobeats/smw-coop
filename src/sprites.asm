@@ -1386,11 +1386,11 @@ Sprite35:		;Yoshi
     LDA $9E,y
     CMP #$35
     BNE .ret
-    LDA $187A
-    BNE .ret
     LDA $14C8,y
     CMP #$08
     BNE .ret
+    LDA $00C2,y
+    BNE .ret			; already ridden by Mario
     LDA $AA,x
     BMI .ret
     LDA #$00

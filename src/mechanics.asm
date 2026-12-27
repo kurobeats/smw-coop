@@ -1285,11 +1285,8 @@ YoshiFollow:
     LDA $14E0,x
     STA $14E0,y
     LDA $D8,x
-    CLC
-    ADC #$08
     STA $00D8,y
     LDA $14D4,x
-    ADC #$00
     STA $14D4,y
     LDA #$00
     STA $00B6,y
@@ -1617,7 +1614,36 @@ YoshiDraw:
     LDA #$02
     STA $0460,x
     STA $0461,x
+    ; Fix up the already-consolidated OAM high table byte ($0400) for
+    ; these two entries; we draw after ConsolidateOAM runs this frame.
+    TXA
+    PHA
+    LSR A
+    LSR A
+    CLC
+    ADC #$10
+    TAY
+    PLA
+    AND #$03
+    TAX
+    LDA $0400,y
+    AND.w .himask,x
+    ORA.w .hidata,x
+    STA $0400,y
+    CPX #$03
+    BNE .hiok
+    CPY #$1F
+    BEQ .hiok
+    LDA $0401,y
+    AND #$FC
+    ORA #$02
+    STA $0401,y
+.hiok
     RTS
+.himask
+    db $F0,$C3,$0F,$3F
+.hidata
+    db $0A,$28,$A0,$80
 
 KillMe:											;KILL IF SQUASHED
 LDA $1588,x

@@ -1,3 +1,43 @@
+Current fork: automated releases and Luigi parity
+=================================================
+
+This repository ([kurobeats/smw-coop]) continues the original 2-player
+co-op patch by rhelmot. The goal of this fork is to make it easy to play
+the current code and to bring Luigi up to parity with Mario.
+
+**Downloadable build:** every tag produces an IPS patch on the Releases page.
+Apply `smw-coop.ips` to a *headerless* vanilla Super Mario World (US) ROM
+(512 KB, `.sfc`). No ROM is distributed here. The patch is built from
+[SMWDisX] source plus this repo's graphics and palette, so it applies cleanly
+to a standard ROM and expands it to 1 MB for the new code.
+
+What this build adds compared to the original repo
+--------------------------------------------------
+
+- **Tagged CI releases** producing `smw-coop.ips` (the old project only had
+  manual Lunar Magic + asar build instructions).
+- **Luigi has Mario's abilities and interactions:**
+  - Cape flight (takeoff, pumping, flight stages, flutter) and cape spin.
+  - Key and keyhole secret-exit sequence.
+  - P-balloon, message box, goal sphere, bubble, star invincibility.
+  - Enemy interactions: stomping, spin-jumping, hurting, star kills,
+    Dry Bones/Bony Beetle collapse, Koopa Kid, exploding blocks.
+  - Blocks/solid sprites and platforms: growing pipes, switch palace switch,
+    Bowser statue, Boo Block, creating/eating block, moving ledges, scale and
+    checkerboard platforms, Hammer Bro flying platform, coin-game cloud,
+    light switch, springboards.
+  - Carry/kick for shells, throw blocks, Yoshi eggs; Yoshi riding with
+    mounting, flutter jump, dismount, damage protection, and Yoshi graphics,
+    plus baby Yoshi bounce and net-door punching/passage.
+- **Existing behaviour kept:** simultaneous 2-player co-op, separate P1/P2
+  graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
+  and the 3-player/small-player build flags.
+
+Known limitations: the new Luigi sprite handlers are assembled and checked by
+the build, but have not yet been extensively play-tested in an emulator.
+
+[kurobeats/smw-coop]: https://github.com/kurobeats/smw-coop
+
 2 Player Co-op in Super Mario World
 ===================================
 
@@ -67,7 +107,8 @@ assembles a clean Super Mario World (US) ROM from [SMWDisX] source, inserts
 `rom/Graphics/AllGFX.bin` and `rom/cmc.pal`, applies `co-op.asm` and attaches
 the resulting `smw-coop.ips` to the release. Apply that IPS to a headerless
 (512 KB) vanilla SMW (U) ROM. Locally, `./build.sh` does the same (see the
-variables at the top of the script).
+variables at the top of the script); it needs `ASAR`, `SQUISH` (snes-squish)
+and `SMWDISX` pointing at those tools/source tree.
 
 [SMWDisX]: https://github.com/IsoFrieze/SMWDisX
 

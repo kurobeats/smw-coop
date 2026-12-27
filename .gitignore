@@ -13,3 +13,6 @@
 *.000
 *.ips
 *.zip
+build/
+vendor/
+__pycache__/

@@ -1,0 +1,54 @@
+name: Build and release IPS
+
+on:
+  push:
+    tags:
+      - '**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ASAR_VERSION: v1.91
+      SMWDISX_COMMIT: 30643c7595a7d097d731de69476f8059c7cf98c3
+      SNES_SQUISH_COMMIT: 0693b469cfb9a4e2ebe9ac0b29ae007741695cad
+    steps:
+      - uses: actions/checkout@v4
+
+      # Known solid base: SMWDisX assembles a clean, byte-identical
+      # Super Mario World (US) ROM from source, so no ROM dump is needed.
+      - name: Fetch SMWDisX
+        run: |
+          git init vendor/smwdisx
+          git -C vendor/smwdisx remote add origin https://github.com/IsoFrieze/SMWDisX.git
+          git -C vendor/smwdisx fetch --depth 1 origin "$SMWDISX_COMMIT"
+          git -C vendor/smwdisx checkout FETCH_HEAD
+
+      - name: Build asar
+        run: |
+          git clone --depth 1 --branch "$ASAR_VERSION" https://github.com/RPGHacker/asar.git asar-src
+          cmake -S asar-src/src -B asar-src/build -DASAR_GEN_DLL=ON -DASAR_GEN_LIB=OFF
+          cmake --build asar-src/build --target asar-standalone -j"$(nproc)"
+          echo "ASAR=$PWD/asar-src/build/asar/bin/asar" >> "$GITHUB_ENV"
+
+      - name: Build snes-squish (LC_LZ2 compressor)
+        run: |
+          git clone https://github.com/SMW-Editor/snes-squish.git snes-squish
+          git -C snes-squish checkout "$SNES_SQUISH_COMMIT"
+          cargo build --release --manifest-path snes-squish/Cargo.toml
+          echo "SQUISH=$PWD/snes-squish/target/release/main" >> "$GITHUB_ENV"
+
+      - name: Build patch
+        run: |
+          SMWDISX="$PWD/vendor/smwdisx" ./build.sh
+
+      - name: Upload IPS to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/smw-coop.ips \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag \
+            || gh release upload "$GITHUB_REF_NAME" build/smw-coop.ips --clobber

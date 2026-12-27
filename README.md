@@ -62,6 +62,15 @@ coop.smc)
 - Run the following, in the project root: `<path to asar> co-op.asm rom/coop.smc`
 - Bam.
 
+Automated build: pushing a tag runs `.github/workflows/release.yml`, which
+assembles a clean Super Mario World (US) ROM from [SMWDisX] source, inserts
+`rom/Graphics/AllGFX.bin` and `rom/cmc.pal`, applies `co-op.asm` and attaches
+the resulting `smw-coop.ips` to the release. Apply that IPS to a headerless
+(512 KB) vanilla SMW (U) ROM. Locally, `./build.sh` does the same (see the
+variables at the top of the script).
+
+[SMWDisX]: https://github.com/IsoFrieze/SMWDisX
+
 Contributing
 ------------
 

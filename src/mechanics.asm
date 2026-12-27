@@ -6,6 +6,7 @@ JSR JumpShift
 JSR GoalCheck
 JSR GoalWalk
 JSR Climbing
+JSR NetDoorPass
 JSR DuckUp
 LDA $0DB9
 BIT #$04
@@ -143,7 +144,19 @@ GoalWalk:
 Climbing:
 LDA $0F6A
 BIT #$04
-BEQ ClimbEnd
+BNE .climbing
+JMP ClimbEnd
+.climbing
+LDA $0F6A
+BIT #$02			; on a net (not a vine)
+BEQ +
+LDA $0DA7
+ORA $0DA9
+AND #$40			; Y/X pressed: punch the net
+BEQ +
+LDA #$08
+STA $149E			; PunchNetTimer
++
 STZ $AA,x
 STZ $B6,x
 LDA $0F6A
@@ -1221,18 +1234,26 @@ PBalloon:
 YoshiFollow:
     LDX $0F65
     LDA $160E,x
-    BEQ .ret
+    BNE .notzero
+    RTS
+.notzero
     LDA $187A			; vanilla PlayerRidingYoshi (Mario got it)
-    BNE .clear
+    BEQ .ok1
+    JMP .clear
+.ok1
     LDA $160E,x
     DEC A
     TAY
     LDA $14C8,y
     CMP #$08
-    BNE .clear
+    BEQ .ok2
+    JMP .clear
+.ok2
     LDA $9E,y
     CMP #$35
-    BNE .clear
+    BEQ .ok3
+    JMP .clear
+.ok3
     LDA $0DA3
     BIT #$04			; holding down
     BEQ .ride
@@ -1256,7 +1277,32 @@ YoshiFollow:
     STA $1588,y
     LDA $157C,x
     STA $157C,y
+    LDA $1588,x
+    BIT #$04
+    BEQ .airframe
+    LDA $B6,x
+    BEQ .standframe
+    LDA $13
+    LSR A
+    LSR A
+    AND #$03
+    PHX
+    TAX
+    LDA.w .walkframes,x
+    PLX
+    BRA .setframe
+.standframe
+    LDA #$00
+    BRA .setframe
+.airframe
+    LDA #$04
+.setframe
+    STA $1602,y
+    JSR YoshiDraw
+    LDX $0F65
     RTS
+.walkframes
+    db $01,$02,$03,$02
 .dismount
     LDA #$00
     STA $160E,x
@@ -1267,6 +1313,190 @@ YoshiFollow:
     LDA #$00
     STA $160E,x
 .ret
+    RTS
+
+
+; Net door passage: while NetDoorTimer runs, pull Luigi through the open door
+NetDoorPass:
+    LDX $0F65
+    LDA $149D
+    BNE .active
+.off
+    LDA #$10
+    TRB $0F6A
+    RTS
+.active
+    LDA $0F6A
+    BIT #$04
+    BNE .go
+    RTS
+.go
+    LDY #$0B
+.find
+    LDA $009E,y
+    CMP #$54
+    BEQ .check
+.loop
+    DEY
+    BPL .find
+    RTS
+.check
+    LDA $14C8,y
+    CMP #$08
+    BNE .loop
+    LDA $1540,y
+    BEQ .loop
+    LDA $00E4,y
+    CLC
+    ADC #$10
+    STA $00
+    LDA $14E0,y
+    ADC #$00
+    STA $01
+    ; keep Mario out of "behind net" if he's nowhere near the door
+    LDA $94
+    SEC
+    SBC $00
+    STA $02
+    LDA $95
+    SBC $01
+    STA $03
+    LDA $03
+    BEQ .chklo
+    CMP #$FF
+    BNE .clearbehind
+    LDA $02
+    CMP #$C0
+    BCS .mariofine
+    BRA .clearbehind
+.chklo
+    LDA $02
+    CMP #$40
+    BCC .mariofine
+.clearbehind
+    STZ $13F9
+.mariofine
+    LDA $E4,x
+    SEC
+    SBC $00
+    STA $02
+    LDA $14E0,x
+    SBC $01
+    STA $03
+    LDA $03
+    BMI .negdiff
+    BNE .move_left
+    LDA $02
+    BEQ .insync
+    CMP #$02
+    BCC .insync
+.move_left
+    LDA #$10
+    TSB $0F6A
+    LDA $E4,x
+    SEC
+    SBC #$01
+    STA $E4,x
+    LDA $14E0,x
+    SBC #$00
+    STA $14E0,x
+    LDA #$01
+    STA $157C,x
+    BRA .stop
+.negdiff
+    LDA $03
+    CMP #$FF
+    BNE .move_right
+    LDA $02
+    CMP #$FE
+    BCS .insync
+.move_right
+    LDA #$10
+    TSB $0F6A
+    LDA $E4,x
+    CLC
+    ADC #$01
+    STA $E4,x
+    LDA $14E0,x
+    ADC #$00
+    STA $14E0,x
+    LDA #$00
+    STA $157C,x
+    BRA .stop
+.insync
+    LDA #$10
+    TSB $0F6A
+.stop
+    LDA #$00
+    STA $B6,x
+    STA $14F8,x
+    STA $AA,x
+    RTS
+
+
+; Draw Yoshi (head tile 0x24, body tile 0x26) at his sprite OAM slot
+YoshiDraw:
+    STY $146C
+    LDA $15EA,y
+    STA $146D
+    LDA $00E4,y
+    SEC
+    SBC $1A
+    STA $146E
+    LDA $14E0,y
+    SBC $1B
+    BEQ .xok
+    RTS
+.xok
+    LDA $00D8,y
+    SEC
+    SBC $1C
+    STA $146F
+    LDA $14D4,y
+    SBC $1D
+    BEQ .yok
+    RTS
+.yok
+    LDY $146D
+    LDA $146E
+    STA $0300,y
+    STA $0304,y
+    LDA $146F
+    STA $0301,y
+    CLC
+    ADC #$10
+    STA $0305,y
+    LDA #$24
+    STA $0302,y
+    LDA #$26
+    STA $0306,y
+    LDX $146C
+    LDA $15F6,x
+    STA $146E
+    LDA $157C,x
+    LSR A
+    LDA $146E
+    BCS +
+    EOR #$40
++
+    ORA $64
+    STA $0303,y
+    STA $0307,y
+    LDA $1602,x
+    CMP #$0A
+    BCC .headvis
+    CMP #$0C
+    BCS .headvis
+    LDA #$F0
+    STA $0301,y
+.headvis
+    TYA
+    LSR A
+    LSR A
+    TAX
+    LDA #$02
+    STA $0460,x
+    STA $0461,x
     RTS
 
 KillMe:											;KILL IF SQUASHED

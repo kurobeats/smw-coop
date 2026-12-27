@@ -538,7 +538,7 @@ DW Sprite4F
 DW Sprite4F
 DW Sprite4F
 DW Sprite69
-DW Sprite6A
+DW SimplePlatform
 DW SpringBoardTouch
 DW SpringBoardTouch
 DW Sprite6D
@@ -1664,7 +1664,17 @@ Sprite53:
     RTS
 
 Sprite54:			;rotating net door thing
-RTS
+    LDA $149E
+    CMP #$01			; PunchNetTimer about to expire
+    BNE .ret
+    LDA $154C,y
+    BNE .ret
+    LDA $1540,y
+    BNE .ret
+    LDA #$06
+    STA $154C,y			; vanilla ClimbingDoor AI opens the door
+.ret
+    RTS
 
 Sprite56:
 RTS

@@ -316,6 +316,111 @@ STY $420B                ; Execute DMA 2 - Bottom row
 
 .nocapeluigi
 
+;;
+;; Yoshi's tiles for Luigi (head -> tile 0x24, body -> tile 0x26)
+;;
+SEP #$20
+LDX $0F65
+LDA $160E,x
+BNE .checky
+JMP .noyoshi
+.checky
+DEC A
+TAY
+LDA $14C8,y
+CMP #$08
+BEQ .ok1
+JMP .noyoshi
+.ok1
+LDA $9E,y
+CMP #$35
+BEQ .ok2
+JMP .noyoshi
+.ok2
+LDA $1602,y
+AND #$0F
+TAX
+PHX			; save frame
+LDA #$01
+STA $4320
+LDA #$18
+STA $4321
+LDY #$7E
+STY $4324
+; body
+LDA.L $01EE06,x		; YoshiBodyTiles
+TAX
+LDA.L $019C47,x		; SprTilemap + $C4
+REP #$20
+AND #$00FF
+ASL A
+ASL A
+ASL A
+ASL A
+ASL A
+CLC
+ADC #$8500
+PHA
+STA $4322
+LDA #$6260
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+PLA
+CLC
+ADC #$0200
+STA $4322
+LDA #$6360
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+PLX			; restore frame
+; head (frames 10-11 have no head tile)
+SEP #$20
+CPX #$0A
+BCC .head
+CPX #$0C
+BCC .noyoshi
+.head
+LDA.L $01EDF9,x		; YoshiHeadTiles
+CMP #$FF
+BEQ .noyoshi
+TAX
+LDA.L $019C47,x		; SprTilemap + $C4
+REP #$20
+AND #$00FF
+ASL A
+ASL A
+ASL A
+ASL A
+ASL A
+CLC
+ADC #$8500
+PHA
+STA $4322
+LDA #$6240
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+PLA
+CLC
+ADC #$0200
+STA $4322
+LDA #$6340
+STA $2116
+LDA #$0040
+STA $4325
+LDY #$04
+STY $420B
+.noyoshi
+SEP #$20
+
 DoNone:
 SEP #$30
 PLB

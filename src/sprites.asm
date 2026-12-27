@@ -16,6 +16,7 @@ BNE NEXTSPR
 
 JSR GetSpriteClip
 JSR UpdateSpriteDeltas
+JSR CapeSpinCheck
 
 JSR ClipWithMe
 BCC NEXTSPR		;if no contact, continue loop
@@ -458,7 +459,7 @@ DW Sprite47
 DW Sprite47
 DW Sprite19
 DW Sprite4F
-DW Sprite1B
+DW Sprite4F
 DW FallingEnemy
 DW SpinyEnemy
 DW StompEnemy
@@ -566,7 +567,7 @@ DW Sprite83
 DW Sprite84
 DW Sprite85
 DW StompEnemy
-DW Sprite87
+DW SimplePlatform
 DW Sprite88
 DW Sprite89
 DW Sprite8A
@@ -672,6 +673,55 @@ SpringBoardTouch:
 .trigger
     LDA #$11
     STA $1540,y
+    RTS
+
+
+; Cape spin hitbox check, run from the Sprites loop (X = client sprite)
+CapeSpinCheck:
+    LDA $0F5F
+    BEQ .ret
+    LDA $14C8,x
+    CMP #$08
+    BCC .ret
+    CMP #$0B
+    BEQ .ret
+    LDA $166E,x			; SpriteTweakerC
+    AND #$20			; immune to cape
+    BNE .ret
+    LDA $9E,x
+    CMP #$74
+    BCC +
+    CMP #$82			; don't hit powerups/items/key
+    BCC .ret
++
+    LDY $0F65
+    LDA $00E4,y
+    SEC
+    SBC #$06
+    STA $00
+    LDA $14E0,y
+    SBC #$00
+    STA $08
+    LDA $00D8,y
+    CLC
+    ADC #$04
+    STA $01
+    LDA $14D4,y
+    ADC #$00
+    STA $09
+    LDA #$1C
+    STA $02
+    LDA #$14
+    STA $03
+    JSL $83B72B
+    BCC .ret
+    LDA #$08
+    STA $154C,x			; disable interaction briefly
+    TXY
+    LDX $0F65
+    JSR KillWithStar
+    TYX
+.ret
     RTS
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1036,7 +1086,40 @@ Sprite0D:		;Bob-omb
     RTS
 
 Sprite0E:
-RTS
+    LDA $0DB9
+    BIT #$80			; carrying the key?
+    BEQ .ret
+    PHY
+    LDY #$0B
+.loop
+    LDA $14C8,y
+    CMP #$0B
+    BNE .next
+    LDA $9E,y
+    CMP #$80
+    BEQ .found
+.next
+    DEY
+    BPL .loop
+    PLY
+    RTS
+.found
+    PLY
+    LDA #$80
+    TRB $0DB9
+    LDA #$10			; BGM_KEYHOLE2
+    STA $1DFB
+    LDA #$02
+    STA $0DD5			; OWLevelExitMode = secret exit
+    LDA #$0B
+    STA $0100			; GameMode = fade to overworld
+    INC $1DE9			; CreditsScreenNumber
+    LDA #$01
+    STA $13CE			; MidwayFlag
+    LDA #$30
+    STA $9D
+.ret
+    RTS
 
 Sprite0F:
 RTS
@@ -1107,7 +1190,18 @@ RTS
 		;Hopping fish/generated fish = jumping fish (sprite 47)
 
 Sprite19:
-RTS
+    LDA $1426
+    BNE .ret
+    LDA $1558,y
+    BNE .ret
+    LDA #$22			; SFX_MESSAGE
+    STA $1DFC
+    LDA #$01
+    STA $1426
+    LDA #$30
+    STA $1558,y
+.ret
+    RTS
 
 Sprite1B:
 RTS
@@ -1367,7 +1461,14 @@ Sprite49:
 RTS
 
 Sprite4A:
-RTS
+    LDA #$00
+    STA $14C8,y
+    LDA #$FF
+    STA $1493			; EndLevelTimer
+    STA $0DDA			; MusicBackup
+    LDA #$0B			; BGM_BOSSCLEAR
+    STA $1DFB
+    RTS
 
 Sprite4B:
 RTS
@@ -2161,7 +2262,15 @@ Sprite7C:
 RTS
 
 Sprite7D:
-RTS
+    LDA #$01
+    STA $0F5E			; P-balloon active
+    LDA #$FF
+    STA $0F70			; timer
+    LDA #$1E			; SFX_PBALLOON
+    STA $1DF9
+    LDA #$00
+    STA $14C8,y
+    RTS
 
 Sprite7E:
 RTS
@@ -2169,7 +2278,44 @@ RTS
 			;flying yellow mushroom = 1up
 
 Sprite80:
-RTS
+    LDA $0DB9
+    BIT #$80			; already carrying something?
+    BEQ .notcarried
+    LDA $0DA3
+    ORA $0DA5
+    BIT #$40			; still holding Y/X?
+    BNE .keep
+    LDA #$80			; let go of the key
+    TRB $0DB9
+    LDA #$09
+    STA $14C8,y
+    RTS
+.keep
+    JSR UpdatePosByCarry
+    RTS
+.notcarried
+    LDA $0DA3
+    ORA $0DA5
+    BIT #$40
+    BEQ .touch
+    LDA #$80			; pick the key up
+    TSB $0DB9
+    LDA #$0B
+    STA $14C8,y
+    JSR UpdatePosByCarry
+    LDA #$08
+    STA $154C,x
+    RTS
+.touch
+    LDA $14C8,y
+    CMP #$08
+    BNE .ret
+    LDA #$09
+    STA $14C8,y
+    LDA #$D0
+    STA $AA,x
+.ret
+    RTS
 
 Sprite81:		;changing item
 SEP #$10
@@ -2399,7 +2545,12 @@ Sprite9C:
 RTS
 
 Sprite9D:
-RTS
+    LDA #$00
+    STA $AA,x
+    STA $B6,x
+    LDA #$06
+    STA $1534,y
+    RTS
 
 Sprite9F:		;Banzai bill
 LDA $1570,x

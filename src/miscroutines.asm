@@ -76,7 +76,25 @@ BIT #$04
 BNE .underwater
 LDA $0F6B			; cape flight handles gravity itself
 BNE .underwater
-LDY #$01
+LDA $0F5E			; P-balloon float
+    BEQ +
+    LDA $0DA3
+    BIT #$04			; holding down -> sink
+    BEQ .balloonrise
+    LDA $AA,x
+    CMP #$18
+    BPL .underwater
+    INC $AA,x
+    BRA .underwater
+.balloonrise
+    LDA $AA,x
+    CMP #$EC
+    BEQ .underwater
+    BMI .underwater
+    DEC $AA,x
+    BRA .underwater
++
+    LDY #$01
 LDA $0DA3
 ORA $0DA5
 BMI +
@@ -165,6 +183,9 @@ STZ $0F6C
 STZ $0F6E
 STZ $0F6F
 STZ $0F71
+STZ $0F5E
+STZ $0F5F
+STZ $0F70
 LDA #$04
 STA $1DF9
 LDA #$18
@@ -218,6 +239,9 @@ STZ $0F6C
 STZ $0F6E
 STZ $0F6F
 STZ $0F71
+STZ $0F5E
+STZ $0F5F
+STZ $0F70
 PLX
 LDA $0F63
 BIT #$02

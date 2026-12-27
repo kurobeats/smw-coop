@@ -17,6 +17,8 @@ JSR Jumping
 JSR HandleDashTimer
 JSR Movement
 JSR CapeFlight
+JSR CapeSpin
+JSR PBalloon
 JSR DoSlideSmoke
 .endrunjump
 JSR Fireballs
@@ -1101,13 +1103,17 @@ CapeFlight:
     LDA #$04
     STA $00
 +
-    LDY $00
+    LDX $00
     LDA $0F6B
-    CMP.w $00D7D4,y
-    BEQ .after_advance
+    CMP $00D7D4,x
+    BNE .change_phase
+    LDX $0F65
+    BRA .after_advance
+.change_phase
     CLC
-    ADC.w $00D7CF,y
+    ADC $00D7CF,x
     STA $0F6B
+    LDX $0F65
     LDA #$08
     LDY $0F6D
     CPY #$C8
@@ -1122,21 +1128,85 @@ CapeFlight:
     BNE +
     RTS
 +
-    LDY $0F6B
     LDA $AA,x
-    BPL .clampfall
+    BPL .fall
     CMP #$C8
     BCS .clamped
     LDA #$C8
     BRA .clamped
-.clampfall
-    CMP.w $00D7C8,y
+.fall
+    PHA
+    LDX $0F6B
+    PLA
+    CMP $00D7C8,x
     BCC .clamped
-    LDA.w $00D7C8,y
+    LDA $00D7C8,x
 .clamped
+    STA $01
+    LDA $0F6B
     CLC
-    ADC.w $00D7A5+3,y
+    ADC #$03
+    TAX
+    LDA $01
+    CLC
+    ADC $00D7A5,x
+    LDX $0F65
     STA $AA,x
+    RTS
+
+
+;;;;;;;;;
+;
+; Cape spin attack (press Y or X with cape)
+;
+;;;;;;;;;
+
+CapeSpin:
+    LDX $0F65
+    LDA $0F5F
+    BEQ +
+    DEC $0F5F
++
+    LDA $0DB9
+    AND #$18
+    CMP #$10			; has cape
+    BNE .ret
+    LDA $0DB9
+    BIT #$01			; spin jumping
+    BNE .ret
+    BIT #$02			; ducking
+    BNE .ret
+    LDA $0F6A
+    AND #$04			; climbing
+    BNE .ret
+    LDA $0DA7
+    ORA $0DA9
+    BIT #$40			; Y or X pressed this frame
+    BEQ .ret
+    LDA #$12
+    STA $0F5F
+    LDA #$04			; SFX_SPIN
+    STA $1DFC
+.ret
+    RTS
+
+;;;;;;;;;
+;
+; P-balloon float timer ($0F5E active, $0F70 timer)
+;
+;;;;;;;;;
+
+PBalloon:
+    LDX $0F65
+    LDA $0F5E
+    BEQ .ret
+    LDA $14
+    AND #$03
+    BNE .ret
+    DEC $0F70
+    BNE .ret
+    STZ $0F5E
+.ret
     RTS
 
 KillMe:											;KILL IF SQUASHED

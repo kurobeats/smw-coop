@@ -473,16 +473,16 @@ DW Sprite25
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
-DW Sprite29
+DW HurtOnly
 DW Sprite2A
 DW Sprite4F
 DW Sprite2C
 DW Sprite2D
 DW Sprite4F
 DW SpringBoardTouch
-DW Sprite30
-DW Sprite31
-DW Sprite32
+DW DryBonesInteract
+DW DryBonesInteract
+DW DryBonesInteract
 DW Sprite4F
 DW Sprite4F
 DW Sprite35
@@ -505,16 +505,16 @@ DW Sprite45
 DW Sprite91
 DW Sprite47
 DW Sprite4F
-DW Sprite49
+DW Sprite41
 DW Sprite4A
-DW Sprite4B
-DW Sprite4C
+DW StompEnemy
+DW ExplodingBlockTouch
 DW Sprite4D
 DW Sprite4E
 DW Sprite4F
 DW Sprite4F
 DW StompEnemy
-DW Sprite52
+DW SimplePlatform
 DW Sprite53
 DW Sprite54
 DW Sprite55
@@ -528,7 +528,7 @@ DW SimplePlatform
 DW Sprite5D
 DW SimplePlatform
 DW Sprite5F
-DW Sprite60
+DW Sprite41
 DW SimplePlatform
 DW Sprite62
 DW Sprite63
@@ -564,7 +564,7 @@ DW Sprite80
 DW Sprite81
 DW Sprite82
 DW Sprite83
-DW Sprite84
+DW Sprite83
 DW Sprite85
 DW StompEnemy
 DW SimplePlatform
@@ -576,7 +576,7 @@ DW Sprite8C
 DW Sprite8D
 DW Sprite8E
 DW SimplePlatform
-DW Sprite90
+DW Sprite4F
 DW Sprite91
 DW Sprite91
 DW Sprite91
@@ -588,7 +588,7 @@ DW Sprite91
 DW Sprite4F
 DW Sprite4F
 DW StompEnemy
-DW Sprite9C
+DW SimplePlatform
 DW Sprite9D
 DW Sprite4F
 DW Sprite4F
@@ -607,9 +607,9 @@ DW SpriteAB
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
-DW SpriteAF
-DW SpriteB0
-DW SpriteB1
+DW Sprite41
+DW Sprite4F
+DW Sprite41
 DW Sprite4F
 DW Sprite4F
 DW Sprite4F
@@ -620,7 +620,7 @@ DW SimplePlatform
 DW SpriteB9
 DW SimplePlatform
 DW Sprite41
-DW SpriteBC
+DW Sprite41
 DW Sprite00
 DW Sprite23
 DW StompEnemy
@@ -632,7 +632,7 @@ DW SimplePlatform
 DW Sprite4F
 DW SpriteC6
 DW SpriteC7
-DW SpriteC8
+DW LightSwitchTouch
 DW SpriteC9
 DW SpriteCA
 
@@ -721,6 +721,63 @@ CapeSpinCheck:
     LDX $0F65
     JSR KillWithStar
     TYX
+.ret
+    RTS
+
+
+; Bosses / invincible hazards: hurt Luigi unless he has star invincibility.
+HurtOnly:
+    LDA $1570,x
+    BNE .ret
+    JSR HurtLuigi
+.ret
+    RTS
+
+; Dry Bones / Bony Beetle: stomping makes it collapse instead of dying.
+DryBonesInteract:
+    LDA $1570,x
+    BEQ +
+    JMP KillWithStar
++   LDA $0DB9
+    AND #$01
+    BEQ .nostomp
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    JMP SpinKillSprite
+.nostomp
+    LDA #$00
+    JSR LocateContact
+    BEQ .hurt
+    JSR BoostSpeed
+    LDA #$07			; SFX_BONES
+    STA $1DF9
+    LDA $1534,y
+    INC A
+    STA $1534,y
+    LDA #$FF
+    STA $1540,y
+    JSR SpinKillEntry
+    RTS
+.hurt
+    JSR HurtLuigi
+    RTS
+
+; Exploding block: contact with Luigi shatters it (vanilla routine).
+ExplodingBlockTouch:
+    PHX
+    TYX
+    JSL $02E463
+    PLX
+    RTS
+
+; Light switch block: solid, head bump toggles the dark room.
+LightSwitchTouch:
+    JSR SolidSprite
+    CMP #$02
+    BNE .ret
+    LDA #$05
+    STA $1558,y
 .ret
     RTS
 
@@ -1264,7 +1321,7 @@ Sprite28:
 RTS
 
 Sprite29:
-RTS
+    JMP HurtOnly
 
 Sprite2A:		;upside down piranah plant
 LDA $1570,x
@@ -1289,13 +1346,13 @@ Sprite2F:
 RTS
 
 Sprite30:
-RTS
+    JMP DryBonesInteract
 
 Sprite31:
-RTS
+    JMP DryBonesInteract
 
 Sprite32:
-RTS
+    JMP DryBonesInteract
 
 			;jumping + boss fireballs = jumping pirranah
 
@@ -1474,7 +1531,7 @@ Sprite4B:
 RTS
 
 Sprite4C:
-RTS
+    JMP ExplodingBlockTouch
 
 Sprite4D:
 Sprite4E:		;Monty Moles
@@ -2422,7 +2479,7 @@ PLA
 RTS
 
 Sprite84:
-RTS
+    JMP Sprite83
 
 Sprite85:
 RTS
@@ -2718,7 +2775,7 @@ RTL
 pullpc
 
 SpriteC8:
-RTS
+    JMP LightSwitchTouch
 
 SpriteC9:
 RTS

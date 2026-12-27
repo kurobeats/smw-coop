@@ -76,7 +76,23 @@ BIT #$04
 BNE .underwater
 LDA $0F6B			; cape flight handles gravity itself
 BNE .underwater
-LDA $0F5E			; P-balloon float
+LDA $160E,x			; riding Yoshi -> flutter jump
+    BEQ +
+    LDA $1588,x
+    BIT #$04
+    BNE +
+    LDA $0DA3
+    ORA $0DA5
+    BPL +			; not holding jump
+    LDA $AA,x
+    BMI +
+    CMP #$0D
+    BCC +
+    LDA #$0D
+    STA $AA,x
+    BRA .underwater
++
+    LDA $0F5E			; P-balloon float
     BEQ +
     LDA $0DA3
     BIT #$04			; holding down -> sink
@@ -162,6 +178,22 @@ HurtLuigi:
 LDX $0F65
 LDA $1540,x
 BNE .end
+LDA $160E,x
+BEQ .normal
+PHA
+LDA #$00
+STA $160E,x
+PLA
+DEC A
+TAY
+LDA #$A0
+STA $00AA,y
+LDA #$08
+STA $154C,y
+LDA #$60
+STA $1540,x
+RTS
+.normal
 LDA $0DB9
 AND #$18
 if !THREEPLAYER || !!SMALLPLAYERS

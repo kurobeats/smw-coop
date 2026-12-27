@@ -16,6 +16,7 @@ BRA .endrunjump
 JSR Jumping
 JSR HandleDashTimer
 JSR Movement
+JSR YoshiFollow
 JSR CapeFlight
 JSR CapeSpin
 JSR PBalloon
@@ -1206,6 +1207,65 @@ PBalloon:
     DEC $0F70
     BNE .ret
     STZ $0F5E
+.ret
+    RTS
+
+
+;;;;;;;;;
+;
+; Yoshi riding for Luigi (Yoshi sprite is pinned under Luigi while ridden)
+; $160E,x (Luigi slot) = Yoshi sprite slot + 1, 0 = not riding
+;
+;;;;;;;;;
+
+YoshiFollow:
+    LDX $0F65
+    LDA $160E,x
+    BEQ .ret
+    LDA $187A			; vanilla PlayerRidingYoshi (Mario got it)
+    BNE .clear
+    LDA $160E,x
+    DEC A
+    TAY
+    LDA $14C8,y
+    CMP #$08
+    BNE .clear
+    LDA $9E,y
+    CMP #$35
+    BNE .clear
+    LDA $0DA3
+    BIT #$04			; holding down
+    BEQ .ride
+    LDA $0DA9
+    BMI .dismount		; down + A hops off
+.ride
+    LDA $E4,x
+    STA $00E4,y
+    LDA $14E0,x
+    STA $14E0,y
+    LDA $D8,x
+    CLC
+    ADC #$08
+    STA $00D8,y
+    LDA $14D4,x
+    ADC #$00
+    STA $14D4,y
+    LDA #$00
+    STA $00B6,y
+    STA $00AA,y
+    STA $1588,y
+    LDA $157C,x
+    STA $157C,y
+    RTS
+.dismount
+    LDA #$00
+    STA $160E,x
+    LDA #$C0
+    STA $AA,x
+    RTS
+.clear
+    LDA #$00
+    STA $160E,x
 .ret
     RTS
 

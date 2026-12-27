@@ -476,8 +476,8 @@ DW Sprite4F
 DW HurtOnly
 DW Sprite2A
 DW Sprite4F
-DW Sprite2C
-DW Sprite2D
+DW Sprite53
+DW FriendTouch
 DW Sprite4F
 DW SpringBoardTouch
 DW DryBonesInteract
@@ -778,6 +778,16 @@ LightSwitchTouch:
     BNE .ret
     LDA #$05
     STA $1558,y
+.ret
+    RTS
+
+
+; Friendly sprites (baby Yoshi): bounce, never hurt.
+FriendTouch:
+    LDA #$00
+    JSR LocateContact
+    BEQ .ret
+    JSR BoostSpeed
 .ret
     RTS
 
@@ -1357,7 +1367,26 @@ Sprite32:
 			;jumping + boss fireballs = jumping pirranah
 
 Sprite35:		;Yoshi
-RTS
+    LDA $160E,x
+    BNE .ret
+    LDA $9E,y
+    CMP #$35
+    BNE .ret
+    LDA $187A
+    BNE .ret
+    LDA $14C8,y
+    CMP #$08
+    BNE .ret
+    LDA $AA,x
+    BMI .ret
+    LDA #$00
+    JSR LocateContact
+    BEQ .ret
+    TYA
+    INC A
+    STA $160E,x
+.ret
+    RTS
 
 Sprite36:
 RTS

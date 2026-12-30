@@ -33,5 +33,11 @@ What this build adds compared to the original repo
   graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
   and the 3-player/small-player build flags.
 
-Known limitations: the new Luigi sprite handlers are assembled and checked by
-the build, but have not yet been extensively play-tested in an emulator.
+Automated BizHawk regression coverage lives in `tests/bizhawk/` (Luigi Yoshi
+rendering/OAM/VRAM, mount/dismount, hurt/death, two-Yoshi and lag scenarios).
+
+Known limitations: tested in BizHawk via scripted emulator tests, not yet on
+real SNES hardware/OBS capture; dense scenes with 11 active sprites slow down
+in both riding and count-matched control runs (scene CPU load, not
+riding-specific); a non-Yoshi multi-tile sprite at full OAM can still overflow
+the last sprite OAM entry.

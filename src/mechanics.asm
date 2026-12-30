@@ -1552,17 +1552,57 @@ ExtraYoshiDraw:
     JMP .next
 .is35
     LDA $154C,y
-    CMP #$10			; dismount cooldown (hurt uses $08)
-    BCC .coolok
+    BEQ .coolok			; no active cooldown
     LDA $1588,x
     BIT #$04
+    BNE .coolgrounded
+    ; Clear once Luigi is >=16px away horizontally: landing cannot hit Yoshi.
+    LDA $00E4,x
+    SEC
+    SBC $00E4,y
+    STA $00
+    LDA $14E0,x
+    SBC $14E0,y
+    BEQ .cooldxpos
+    CMP #$FF
     BNE .coolclear
+    LDA $00
+    CMP #$F1
+    BCC .coolclear
+    BRA .coolactive
+.cooldxpos
+    LDA $00
+    CMP #$10
+    BCS .coolclear
+    BRA .coolactive
+.coolgrounded
+    LDA $154C,y
+    CMP #$10			; hurt cooldown ($08) expires on its own
+    BCC .coolok
+    BRA .coolclear
+.coolactive
+    ; Still airborne and next to Yoshi: keep the cooldown from expiring
+    ; mid-hop. Also clear when far below him (16-bit Y, so wrap is caught).
     LDA $00D8,x
     SEC
     SBC $00D8,y
-    BPL .coolok
-    CMP #$F1
+    STA $00
+    LDA $14D4,x
+    SBC $14D4,y
+    BMI .coolrearm
+    BEQ .collow
+    BRA .coolclear
+.collow
+    LDA $00
+    CMP #$20
+    BCS .coolclear
+.coolrearm
+    LDA $154C,y
+    CMP #$02
     BCS .coolok
+    LDA #$02
+    STA $154C,y
+    BRA .coolok
 .coolclear
     LDA #$00
     STA $154C,y

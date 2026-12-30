@@ -111,6 +111,17 @@ local function scenario_remount_jump()
   local cleared_at = H.dismount_until_clear(lx, 7)
   H.check("mechanics_remount_dismount_cleared", cleared_at ~= nil,
     "cleared_at=" .. tostring(cleared_at))
+  local landed_at = nil
+  for i = 1, 60 do
+    if (H.rd(0x1588 + lx) & 4) ~= 0 and H.rd(0x154C + fy) == 0 then
+      landed_at = i
+      break
+    end
+    H.adv(1)
+  end
+  H.check("mechanics_remount_dismount_landed",
+    landed_at ~= nil and H.rd(0x160E + lx) == 0,
+    "landed_at=" .. tostring(landed_at))
   local remounted_at = H.mount_fall(fy, lx, { button = "A", max_frames = 24 })
   H.check("mechanics_controlled_jump_remount",
     remounted_at ~= nil and H.rd(0x160E + lx) == fy + 1,
@@ -632,6 +643,72 @@ local function scenario_dismount_ledge_nudge()
   H.check_oam_invariants("dismount_ledge_nudge")
 end
 
+local function scenario_wall_blocked_a_hold()
+  -- Platform x=840..872 has a solid wall just left of x=852: facing right
+  -- hops left into the wall, then holding A stretches the hop past $154C.
+  local fy, lx = H.load_fixture("wall_blocked_a_hold")
+  local mounted_at = H.mount_jump(fy, lx)
+  H.check("wall_a_pre_mounted", mounted_at ~= nil and H.rd(0x160E + lx) == fy + 1,
+    "mounted_at=" .. tostring(mounted_at))
+  H.adv(2)
+  H.wait_grounded(lx, 60)
+  H.wr(0x157C + lx, 1) -- Luigi faces right -> Yoshi dir 0 -> hop left
+  H.set_pos(lx, 852, 320)
+  H.wr(0xAA + lx, 0)
+  H.wr(0xB6 + lx, 0)
+  for _ = 1, 2 do emu.frameadvance() end
+  local grounded = (H.rd(0x1588 + lx) & 4) ~= 0
+  H.check("wall_a_setup",
+    grounded and H.rd(0x160E + lx) == fy + 1 and H.rd(0x157C + fy) == 0
+      and H.x16(fy) == H.x16(lx) + 2,
+    string.format("grounded=%s 160E=%d ydir=%d L=%d,%d Y=%d,%d", tostring(grounded),
+      H.rd(0x160E + lx), H.rd(0x157C + fy), H.x16(lx), H.y16(lx), H.x16(fy), H.y16(fy)))
+  local cleared_at, remount_at, landed_at = nil, nil, nil
+  local blocked_seen = false
+  local airborne_seen = false
+  local min_dy = 9999
+  for i = 1, 80 do
+    local buttons
+    if i <= 2 then buttons = { Down = true }
+    elseif i == 3 then buttons = { Down = true, A = true }
+    else buttons = { A = true } end
+    joypad.set(buttons, 2)
+    emu.frameadvance()
+    local e = H.rd(0x160E + lx)
+    if e == 0 and cleared_at == nil then cleared_at = i
+    elseif e ~= 0 and cleared_at ~= nil and remount_at == nil then remount_at = i end
+    if (H.rd(0x1588 + lx) & 2) ~= 0 then blocked_seen = true end
+    if cleared_at ~= nil and e == 0 then
+      local grounded_now = (H.rd(0x1588 + lx) & 4) ~= 0
+      if not grounded_now then airborne_seen = true end
+      if airborne_seen then
+        local dy = H.y16(lx) - H.y16(fy)
+        if dy < min_dy then min_dy = dy end
+        if grounded_now and landed_at == nil then landed_at = i end
+      end
+    end
+    if landed_at ~= nil then break end
+  end
+  joypad.set({}, 2)
+  for i = 1, 30 do
+    emu.frameadvance()
+    if H.rd(0x160E + lx) ~= 0 and remount_at == nil then remount_at = "after_land+" .. i end
+  end
+  H.check("mechanics_wall_a_hold_clears", cleared_at ~= nil, "cleared_at=" .. tostring(cleared_at))
+  H.check("mechanics_wall_a_hold_blocked", blocked_seen, "blocked=" .. tostring(blocked_seen))
+  H.check("mechanics_wall_a_hold_rose_above", min_dy <= -16, "min_dy=" .. min_dy)
+  H.check("mechanics_wall_a_hold_landed", landed_at ~= nil, "landed_at=" .. tostring(landed_at))
+  H.check("mechanics_wall_a_hold_no_remount",
+    remount_at == nil and H.rd(0x160E + lx) == 0,
+    "remounted_at=" .. tostring(remount_at) .. " 160E=" .. H.rd(0x160E + lx))
+  H.check("mechanics_wall_a_hold_yoshi_free",
+    H.rd(0x14C8 + fy) == 8 and H.rd(0xC2 + fy) == 0 and H.rd(0x18E2) == fy + 1,
+    string.format("status=%02X C2=%02X 18E2=%d",
+      H.rd(0x14C8 + fy), H.rd(0xC2 + fy), H.rd(0x18E2)))
+  H.check_oam_invariants("wall_blocked_a_hold")
+  H.shot("wall_blocked_a_hold")
+end
+
 local function run_scenario(name, fn)
   H.log("== SCENARIO " .. name)
   H.release_all()
@@ -659,6 +736,7 @@ local ok_main, msg_main = xpcall(function()
   run_scenario("dismount", scenario_dismount)
   run_scenario("dismount_ledge_hop", scenario_dismount_ledge_hop)
   run_scenario("dismount_ledge_nudge", scenario_dismount_ledge_nudge)
+  run_scenario("dismount_wall_a_hold", scenario_wall_blocked_a_hold)
   run_scenario("air_contact", scenario_air_contact)
   run_scenario("spin_facing", scenario_spin_facing)
   run_scenario("remount_jump", scenario_remount_jump)

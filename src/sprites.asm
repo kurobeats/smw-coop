@@ -1391,11 +1391,13 @@ Sprite35:		;Yoshi
     BNE .ret
     LDA $00C2,y
     BNE .ret			; already ridden by Mario
+    LDA $1588,x
+    BIT #$04
+    BNE .ret			; only while airborne, like vanilla Yoshi
     LDA $AA,x
-    BMI .ret
-    LDA #$00
-    JSR LocateContact
-    BEQ .ret
+    BMI .ret			; not while rising
+    LDA $0DB9
+    BMI .ret			; not while carrying something
     TYA
     INC A
     STA $160E,x

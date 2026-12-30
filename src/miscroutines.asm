@@ -259,6 +259,7 @@ BNE .end
 PHX
 LDX $0F65				; Get sprite index
 STZ $1588,x				; Clear player blocked status
+STZ $160E,x				; Release Yoshi so his main resumes
 LDA #$90				; Set upward Y speed
 STA $AA,x
 STZ $B6,x				; Zero X speed

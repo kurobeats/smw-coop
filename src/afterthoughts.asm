@@ -316,20 +316,86 @@ macro bulkSpeedup(arg)
 		%speedup(<arg>)
 endmacro
 
+; The sprite half of the OAM table ($0300-$03FF) is reset to Y=$F0 every
+; frame, so SearchAlgorithm hands out the slot just above the claimed run.
+; Once that run reaches $FC, wrap to the lowest free slot instead.
 PickOAMSlot:
 		LDA $0DB3		; \  if one player
-		BEQ .default		; /  use the old code
+		BNE .notLastSpr		; /  use the old code
+		JMP .default
 .notLastSpr
 		LDA $14C8,x		; \ it's not necessary to get an index
-		BEQ .return		; / if this sprite doesn't exist
-		LDA $1528,x
+		BNE +			; / if this sprite doesn't exist
+		RTL
++		LDA $1528,x
 		CMP #$75		;  | the first
 		BEQ .luigi		; /  two tiles
 		JSR SearchAlgorithm	; search for a slot
+		TAY
+		LDA $0301,y
+		CMP #$F0
+		BEQ .keepSlot		; candidate is still free
+.wrapSlot	LDY #$50
+-		LDA $0301,y
+		CMP #$F0
+		BEQ .keepSlot
+		TYA
+		CLC
+		ADC #$04
+		TAY
+		BCC -			; carry set: past $FC
+		LDA #$FC		; OAM full: keep the candidate
+		BRA .foundSlot
+.keepSlot	TYA
 		BRA .foundSlot
 
 .luigi		LDA #$28		; \ Luigi always gets first 5 tiles (28,2C,30,34,38)
 .foundSlot	STA $15EA,x		; / then bubble gets next 5 tiles (3C,40,44,48,4C)
+		LDA $9E,x
+		CMP #$35
+		BEQ .yoshi
+		RTL
+.yoshi		; Yoshi draws two tiles: reserve base and base+4 so no later sprite
+		; gets the second one.
+		LDA $15EA,x
+		TAY
+		CPY #$FC		; \  no room for base+4 here,
+		BCS .wrapPair		; /  find a free pair instead
+		LDA $0301,y
+		CMP #$F0
+		BNE .wrapPair
+		LDA $0305,y
+		CMP #$F0
+		BNE .wrapPair
+.reserve	LDA #$E8
+		STA $0301,y
+		STA $0305,y
+		RTL
+.wrapPair	LDY #$50
+.pairSlot	LDA $0301,y
+		CMP #$F0
+		BNE .nextPair
+		LDA $0305,y
+		CMP #$F0
+		BEQ .pairFound
+.nextPair	TYA
+		CLC
+		ADC #$04
+		TAY
+		CPY #$FC
+		BNE .pairSlot
+		; shortcut: no free pair in $50-$FC; clamp $FC to $F8 so head/body
+		; stay in $0300-$03FF (overlap); upgrade if 44 slots are exhausted
+		LDA $15EA,x
+		CMP #$FC
+		BCC .return
+		LDA #$F8
+		STA $15EA,x
+		RTL
+.pairFound	TYA
+		STA $15EA,x
+		TAY
+		BRA .reserve
 .return		RTL
 
 .default	PHX			; \
@@ -347,9 +413,10 @@ SearchAlgorithm:
 		%bulkSpeedup($F0)	; \
 		%bulkSpeedup($E0)	;  | pre-defined
 		%bulkSpeedup($D0)	;  | macros with
-		%bulkSpeedup($B0)	;  | code for each
-		%bulkSpeedup($A0)	;  | individual
-		%bulkSpeedup($90)	;  | slot check
+		%bulkSpeedup($C0)	;  | code for each
+		%bulkSpeedup($B0)	;  | individual
+		%bulkSpeedup($A0)	;  | slot check
+		%bulkSpeedup($90)	;  |
 		%bulkSpeedup($80)	;  |
 		%bulkSpeedup($70)	;  |
 		%bulkSpeedup($60)	;  |

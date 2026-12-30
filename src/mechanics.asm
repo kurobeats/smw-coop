@@ -124,7 +124,7 @@ JMP $EBCA
 PLX
 JMP $EBCA
 ++
-RTS
+    RTS
 org $018636			; sprite main table entry 0x35 -> hook
 dw YoshiMainHook
 pullpc
@@ -1278,22 +1278,61 @@ YoshiFollow:
     BIT #$04			; holding down
     BEQ .ride
     LDA $0DA9
-    BMI .dismount		; down + A hops off
+    BPL .ride		; down + A hops off
+    JMP .dismount
 .ride
+    ; CalcDir normally runs later in SUB_GFX, after Mechanics; update the
+    ; player's facing first so Yoshi doesn't trail one frame behind.
+    PHY
+    JSR CalcDir
+    PLY
+    ; CalcFrameSub also flips facing during spin jumps, later in SUB_GFX.
+    LDA $0DB9
+    BIT #$01
+    BEQ .dirspinok
+    LDA $1588,x
+    BIT #$04
+    BNE .dirspinok
+    LDA $14
+    AND #$04
+    LSR A
+    LSR A
+    STA $157C,x
+.dirspinok
+    ; Sprite direction is the opposite of the player direction bit.
+    LDA $157C,x
+    EOR #$01
+    STA $157C,y
+    LDA $157C,y
+    BNE .leftx
     LDA $E4,x
+    CLC
+    ADC #$02
     STA $00E4,y
     LDA $14E0,x
+    ADC #$00
     STA $14E0,y
+    BRA .xdone
+.leftx
+    LDA $E4,x
+    SEC
+    SBC #$02
+    STA $00E4,y
+    LDA $14E0,x
+    SBC #$00
+    STA $14E0,y
+.xdone
     LDA $D8,x
+    SEC
+    SBC #$10
     STA $00D8,y
     LDA $14D4,x
+    SBC #$00
     STA $14D4,y
     LDA #$00
     STA $00B6,y
     STA $00AA,y
     STA $1588,y
-    LDA $157C,x
-    STA $157C,y
     LDA $1588,x
     BIT #$04
     BEQ .airframe
@@ -1312,7 +1351,12 @@ YoshiFollow:
     LDA #$00
     BRA .setframe
 .airframe
-    LDA #$04
+    LDA $AA,x
+    BMI .rising
+    LDA #$02
+    BRA .setframe
+.rising
+    LDA #$05
 .setframe
     STA $1602,y
     JSR YoshiDraw
@@ -1320,12 +1364,42 @@ YoshiFollow:
     LDX $0F65
     RTS
 .walkframes
-    db $01,$02,$03,$02
+    db $02,$01,$00,$01
 .dismount
+    ; Hop away from Yoshi's side and nudge him the other way, clear of
+    ; the generic sprite clip, so Luigi can't land straight back on him.
+    LDA $157C,y
+    BNE .disright
+    LDA #$E0
+    BRA .disx
+.disright
+    LDA #$20
+.disx
+    STA $B6,x
+    LDA #$1E
+    STA $154C,y			; suppress remount until hop lands or clears Yoshi above
     LDA #$00
     STA $160E,x
     LDA #$C0
     STA $AA,x
+    LDA $157C,y
+    BNE .yoshileft
+    LDA $E4,y
+    CLC
+    ADC #$04
+    STA $E4,y
+    LDA $14E0,y
+    ADC #$00
+    STA $14E0,y
+    RTS
+.yoshileft
+    LDA $E4,y
+    SEC
+    SBC #$04
+    STA $E4,y
+    LDA $14E0,y
+    SBC #$00
+    STA $14E0,y
     RTS
 .clear
     LDA #$00
@@ -1466,6 +1540,7 @@ ExtraYoshiDraw:
     STA $14C1			; slot vanilla draws (or FF)
     LDY #$0B
 .scan
+    LDX $0F65			; YoshiDraw clobbers X when drawing a prior sprite
     LDA $14C8,y
     CMP #$08
     BEQ .is8
@@ -1476,6 +1551,22 @@ ExtraYoshiDraw:
     BEQ .is35
     JMP .next
 .is35
+    LDA $154C,y
+    CMP #$10			; dismount cooldown (hurt uses $08)
+    BCC .coolok
+    LDA $1588,x
+    BIT #$04
+    BNE .coolclear
+    LDA $00D8,x
+    SEC
+    SBC $00D8,y
+    BPL .coolok
+    CMP #$F1
+    BCS .coolok
+.coolclear
+    LDA #$00
+    STA $154C,y
+.coolok
     TYA
     CMP $14C1
     BNE .notv
@@ -1554,6 +1645,13 @@ ExtraYoshiDraw:
 ; Draw Yoshi (head tile 0x24, body tile 0x26) at his sprite OAM slot
 YoshiDraw:
     STY $146C
+    LDA $1602,y
+    AND #$0F
+    CMP #$0D
+    BCC +
+    LDA #$00
++
+    STA $14AC
     LDA $15EA,y
     STA $146D
     LDA $00E4,y
@@ -1574,14 +1672,48 @@ YoshiDraw:
     BEQ .yok
     RTS
 .yok
-    LDY $146D
-    LDA $146E
-    STA $0300,y
-    STA $0304,y
+    ; Shared vertical offset for head and body: base + YoshiPositionY[frame].
+    LDX $14AC
+    LDA.l $01EE47,x
+    CLC
+    ADC $146F
+    STA $146F
+    ; Push body Y, head Y, head X (popped below).
     LDA $146F
-    STA $0301,y
     CLC
     ADC #$10
+    PHA
+    LDX $14AC
+    LDA.l $01EDF9,x
+    BMI .hidehead
+    LDA.l $01EE54,x
+    CLC
+    ADC $146F
+    BRA .pushheady
+.hidehead
+    LDA #$F0
+.pushheady
+    PHA
+    LDX $14AC
+    LDA $157C,y
+    BEQ .headdir
+    TXA
+    CLC
+    ADC #$0D
+    TAX
+.headdir
+    LDA.l $01EE13,x
+    CLC
+    ADC $146E
+    PHA
+    LDY $146D
+    PLA
+    STA $0300,y
+    LDA $146E
+    STA $0304,y
+    PLA
+    STA $0301,y
+    PLA
     STA $0305,y
     LDA #$24
     STA $0302,y
@@ -1599,14 +1731,6 @@ YoshiDraw:
     ORA $64
     STA $0303,y
     STA $0307,y
-    LDA $1602,x
-    CMP #$0A
-    BCC .headvis
-    CMP #$0C
-    BCS .headvis
-    LDA #$F0
-    STA $0301,y
-.headvis
     TYA
     LSR A
     LSR A
@@ -1614,8 +1738,8 @@ YoshiDraw:
     LDA #$02
     STA $0460,x
     STA $0461,x
-    ; Fix up the already-consolidated OAM high table byte ($0400) for
-    ; these two entries; we draw after ConsolidateOAM runs this frame.
+    ; RunInLevel (Mechanics -> SUB_GFX) runs after GM14Level's ConsolidateOAM
+    ; has packed $0460 into $0400-$041F, so patch this pair's high byte here.
     TXA
     PHA
     LSR A

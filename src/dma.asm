@@ -370,41 +370,48 @@ SEP #$20
 LDA $18E2
 BEQ .ys_novanilla
 DEC A
-STA $14C1
+STA $14C7
 BRA .ys_scaninit
 .ys_novanilla
 LDA #$FF
-STA $14C1
+STA $14C7
 .ys_scaninit
+; Prefer Luigi's ridden Yoshi; other status-8 Yoshis may be present too.
+LDY $0F65
+LDA $160E,y
+BEQ .ys_scanstart
+DEC A
+TAX
+LDA $14C8,x
+CMP #$08
+BNE .ys_scanstart
+LDA $9E,x
+CMP #$35
+BEQ .ys_found
+.ys_scanstart
 LDX #$0B
 .ys_scan
 LDA $14C8,x
 CMP #$08
-BCC .ys_next
+BNE .ys_next
 LDA $9E,x
 CMP #$35
 BNE .ys_next
 TXA
-CMP $14C1
-BNE .ys_ok
-LDY $0F65
-LDA $160E,y
+CMP $14C7
 BEQ .ys_next
-DEC A
-STX $14C4
-CMP $14C4
-BNE .ys_next
-.ys_ok
-STX $14C4
 BRA .ys_found
 .ys_next
 DEX
 BPL .ys_scan
 JMP .noyoshi
 .ys_found
-LDX $14C4
 LDA $1602,x
 AND #$0F
+CMP #$0D
+BCC +
+LDA #$00
++
 TAX
 PHX			; save frame
 LDA #$01

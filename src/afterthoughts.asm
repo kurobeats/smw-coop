@@ -325,15 +325,62 @@ endmacro
 ; The sprite half of the OAM table ($0300-$03FF) is reset to Y=$F0 every
 ; frame, so SearchAlgorithm hands out the slot just above the claimed run.
 ; Once that run reaches $FC, wrap to the lowest free slot instead.
+; Reserve P1 ridden Yoshi's fixed $50/$54 pair where OAM is empty, without
+; overwriting already-drawn visible tiles.
+ReserveP1YoshiOAM:
+		LDA $0301+$50
+		CMP #$F0
+		BNE +
+		LDA #$E8		; offscreen bottom; marks slot used
+		STA $0301+$50
++		LDA $0305+$50
+		CMP #$F0
+		BNE +
+		LDA #$E8
+		STA $0305+$50
++		RTS
+
 PickOAMSlot:
 		LDA $0DB3		; \  if one player
 		BNE .notLastSpr		; /  use the old code
 		JMP .default
 .notLastSpr
 		LDA $14C8,x		; \ it's not necessary to get an index
-		BNE +			; / if this sprite doesn't exist
+		BNE .active		; / if this sprite doesn't exist
 		RTL
-+		LDA $1528,x
+.active
+		; P1's ridden Yoshi is drawn by DrawPlayer before RunSprites, so
+		; keep his two tiles at a fixed base and reserve it without hiding
+		; already-drawn Y tiles. This stops the allocator moving him every
+		; frame after seeing his previous draw.
+		LDA $9E,x
+		CMP #$35
+		BNE .notp1current
+		LDA $00C2,x
+		CMP #$01
+		BNE .notp1current
+		JSR ReserveP1YoshiOAM
+		LDA #$50
+		STA $15EA,x
+		RTL
+.notp1current
+		LDA $187A
+		BEQ .nop1yoshi
+		LDY #$0B
+.p1search	LDA $14C8,y
+		CMP #$08
+		BNE .p1next
+		LDA $9E,y
+		CMP #$35
+		BNE .p1next
+		LDA $00C2,y
+		CMP #$01
+		BEQ .p1found
+.p1next		DEY
+		BPL .p1search
+		BRA .nop1yoshi
+.p1found	JSR ReserveP1YoshiOAM
+.nop1yoshi	LDA $1528,x
 		CMP #$75		;  | the first
 		BEQ .luigi		; /  two tiles
 		JSR SearchAlgorithm	; search for a slot
@@ -350,16 +397,20 @@ PickOAMSlot:
 		ADC #$04
 		TAY
 		BCC -			; carry set: past $FC
-		LDA #$FC		; OAM full: keep the candidate
+		LDA #$F8		; OAM full: clamp instead of overflowing $03FF
 		BRA .foundSlot
 .keepSlot	TYA
 		BRA .foundSlot
 
 .luigi		LDA #$28		; \ Luigi always gets first 5 tiles (28,2C,30,34,38)
 .foundSlot	STA $15EA,x		; / then bubble gets next 5 tiles (3C,40,44,48,4C)
+		TAY
 		LDA $9E,x
 		CMP #$35
 		BEQ .yoshi
+		; Reserve the base even if this sprite doesn't draw this frame.
+		LDA #$E8
+		STA $0301,y
 		RTL
 .yoshi		; Yoshi draws two tiles: reserve base and base+4 so no later sprite
 		; gets the second one.
@@ -390,10 +441,11 @@ PickOAMSlot:
 		TAY
 		CPY #$FC
 		BNE .pairSlot
-		; shortcut: no free pair in $50-$FC; clamp $FC to $F8 so head/body
+		; shortcut: no free pair in $50-$FC; clamp to $F8 so head/body
 		; stay in $0300-$03FF (overlap); upgrade if 44 slots are exhausted
 		LDA $15EA,x
-		CMP #$FC
+		CMP #$F8
+		BEQ .return
 		BCC .return
 		LDA #$F8
 		STA $15EA,x

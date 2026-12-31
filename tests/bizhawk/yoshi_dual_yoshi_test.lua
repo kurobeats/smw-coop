@@ -151,21 +151,18 @@ local function eval_oam_invariants()
     if seen_second[second] then
       fails[#fails + 1] = string.format("second_dup_%02X_slots%d_%d", second, seen_second[second], y.slot)
     else seen_second[second] = y.slot end
-    -- P1's ridden Yoshi draws through vanilla player OAM ($0200), not $0300.
-    if rd(0xC2 + y.slot) ~= 1 then
-      local slot1, slot2 = y.base // 4, y.base // 4 + 1
-      local v1, v2 = rd(0x460 + slot1) & 3, rd(0x460 + slot2) & 3
-      if (v1 & 2) ~= 2 or (v2 & 2) ~= 2 then
-        fails[#fails + 1] = string.format("0460_size_slot%d=%d,%d", y.slot, v1, v2)
-      end
-      local function hi_field(slot)
-        local grp = 16 + (slot // 4)
-        return (rd(0x400 + grp) >> (2 * (slot % 4))) & 3
-      end
-      local f1, f2 = hi_field(slot1), hi_field(slot2)
-      if (f1 & 2) ~= 2 or (f2 & 2) ~= 2 or (f1 & 1) ~= (v1 & 1) or (f2 & 1) ~= (v2 & 1) then
-        fails[#fails + 1] = string.format("hi_bits_slot%d=0460:%d,%d/0400:%d,%d", y.slot, v1, v2, f1, f2)
-      end
+    local slot1, slot2 = y.base // 4, y.base // 4 + 1
+    local v1, v2 = rd(0x460 + slot1) & 3, rd(0x460 + slot2) & 3
+    if (v1 & 2) ~= 2 or (v2 & 2) ~= 2 then
+      fails[#fails + 1] = string.format("0460_size_slot%d=%d,%d", y.slot, v1, v2)
+    end
+    local function hi_field(slot)
+      local grp = 16 + (slot // 4)
+      return (rd(0x400 + grp) >> (2 * (slot % 4))) & 3
+    end
+    local f1, f2 = hi_field(slot1), hi_field(slot2)
+    if (f1 & 2) ~= 2 or (f2 & 2) ~= 2 or (f1 & 1) ~= (v1 & 1) or (f2 & 1) ~= (v2 & 1) then
+      fails[#fails + 1] = string.format("hi_bits_slot%d=0460:%d,%d/0400:%d,%d", y.slot, v1, v2, f1, f2)
     end
   end
   return fails, #active, #yoshis
@@ -485,8 +482,8 @@ local function scenario_dual_setup_mount()
       return string.format("base=%02X bytes=%s", b, table.concat(t, ""))
     end
     local o1, o2 = oam_str(d.p1), oam_str(d.p2)
-    local visible1 = rd(0x300 + b1) < 0xE8 and rd(0x304 + b1) < 0xE8
-    local visible2 = rd(0x300 + b2) < 0xE8 and rd(0x304 + b2) < 0xE8
+    local visible1 = rd(0x301 + b1) < 0xE8 and rd(0x305 + b1) < 0xE8
+    local visible2 = rd(0x301 + b2) < 0xE8 and rd(0x305 + b2) < 0xE8
     check(tag .. "_oam_on_screen", visible1 and visible2,
       string.format("p1[%s] p2[%s]", o1, o2))
     check(tag .. "_oam_bytes_differ", o1 ~= o2, string.format("p1[%s] p2[%s]", o1, o2))
@@ -924,13 +921,64 @@ local function scenario_dual_tongue_both()
   check("spit_both_state3_or_released", state3_1 or st1 ~= nil, "p1_state3=" .. tostring(state3_1))
   check("spit_both_state3_p2", state3_2 or st2 ~= nil, "p2_state3=" .. tostring(state3_2))
   check_mounted("tongue_spit_riding", d)
-  -- Clear the two kicked status-0A shells before checking Yoshi OAM pairs;
-  -- kicked shells retain their pre-spit OAM base in this test harness.
-  wr(0x14C8 + s1, 0); wr(0x14C8 + s2, 0)
-  emu.frameadvance()
   check_oam_invariants("tongue_spit")
   shot("dual_tongue_spit")
   end_check("tongue", d)
+end
+
+-- ===================== SCENARIO 5b: dual_free_yoshi_shared =====================
+local function scenario_dual_free_yoshi_shared()
+  info("== SCENARIO dual_free_yoshi_shared")
+  local d = setup_dual("p1_first", "free_shared")
+  check_mounted("free_shared", d)
+  local fs = find_free_slot_multi({ d.lx, d.p1, d.p2 })
+  check("free_shared_slot_free", fs ~= nil, "slot=" .. tostring(fs))
+  if not fs then return end
+  clone_yoshi(d.p1, fs, x16(d.p1) + 70, y16(d.p1))
+  wr(0x14C8 + fs, 8); wr(0x9E + fs, 0x35); wr(0xC2 + fs, 0); wr(0x160E + fs, 0xFF)
+  wr(0x154C + fs, 0); wr(0x1540 + fs, 0); wr(0x1594 + fs, 0); wr(0x151C + fs, 0)
+  adv(8)
+  check("free_shared_present",
+    rd(0x14C8 + fs) == 8 and rd(0x9E + fs) == 0x35 and rd(0xC2 + fs) == 0,
+    string.format("slot%d=%02X/%02X C2=%02X 18E2=%02X 18DF=%02X", fs,
+      rd(0x9E + fs), rd(0x14C8 + fs), rd(0xC2 + fs), rd(0x18E2), rd(0x18DF)))
+  check("free_shared_p1_vanilla_slot_kept", rd(0x18E2) == d.p1 + 1,
+    string.format("18E2=%02X p1+1=%02X 18DF=%02X", rd(0x18E2), d.p1 + 1, rd(0x18DF)))
+  face_right_both(d)
+  -- P2 tongue while P1 and a third free Yoshi are active.
+  local e1 = find_free_slot_multi({ d.lx, d.p1, d.p2, fs })
+  check("free_shared_p2_enemy_slot", e1 ~= nil, "slot=" .. tostring(e1))
+  if e1 then
+    spawn_enemy(e1, 0x10, 0x00); place_e(e1, d.p2, 0)
+    local r = tongue_catch2(d.p2, 2, e1, { max_frames = 55, yoff = 0 })
+    check("free_shared_p2_tongue", r.caught and r.eaten,
+      string.format("caught=%s eaten=%s 18AE=%02X 18AC=%02X 14A3=%02X 9D=%02X",
+        tostring(r.caught), tostring(r.eaten), rd(0x18AE), rd(0x18AC), rd(0x14A3), rd(0x9D)))
+    wr(0x14C8 + e1, 0)
+  end
+  check("free_shared_still_ok_after_p2",
+    rd(0x18E2) == d.p1 + 1 and rd(0x14C8 + fs) == 8 and rd(0xC2 + fs) == 0,
+    string.format("18E2=%02X free=%02X/%02X C2=%02X", rd(0x18E2), rd(0x9E + fs), rd(0x14C8 + fs), rd(0xC2 + fs)))
+  -- P1 tongue while P2 and the free Yoshi are active.
+  local e2 = find_free_slot_multi({ d.lx, d.p1, d.p2, fs })
+  check("free_shared_p1_enemy_slot", e2 ~= nil, "slot=" .. tostring(e2))
+  if e2 then
+    spawn_enemy(e2, 0x10, 0x00); place_e(e2, d.p1, 8)
+    local r = tongue_catch2(d.p1, 1, e2, { max_frames = 55, yoff = 8 })
+    check("free_shared_p1_tongue", r.caught and r.eaten,
+      string.format("caught=%s eaten=%s 18AE=%02X 18AC=%02X 14A3=%02X 9D=%02X",
+        tostring(r.caught), tostring(r.eaten), rd(0x18AE), rd(0x18AC), rd(0x14A3), rd(0x9D)))
+    wr(0x14C8 + e2, 0)
+  end
+  check("free_shared_still_ok_after_p1",
+    rd(0x18E2) == d.p1 + 1 and rd(0x14C8 + fs) == 8 and rd(0xC2 + fs) == 0,
+    string.format("18E2=%02X free=%02X/%02X C2=%02X", rd(0x18E2), rd(0x9E + fs), rd(0x14C8 + fs), rd(0xC2 + fs)))
+  check_mounted("free_shared_end", d)
+  wr(0x14C8 + fs, 0)
+  adv(2)
+  check_oam_invariants("free_shared")
+  shot("dual_free_yoshi_shared")
+  end_check("free_shared", d)
 end
 
 -- ===================== SCENARIO 6: dual_berries_egg =====================
@@ -1006,6 +1054,8 @@ local function scenario_dual_berries_egg()
       table.concat(count_eggs(), ",")))
   check("brry_seq_no_freeze", rd(0x9D) == 0, "9D=" .. rd(0x9D))
   check_mounted("brry_seq_riding", d)
+  -- Let freshly spawned egg sprites get their first allocator base.
+  adv(2)
   check_oam_invariants("brry_seq")
   shot("dual_berry_egg_sequential")
 
@@ -1055,6 +1105,7 @@ local function scenario_dual_berries_egg()
   check("brry_sim_no_freeze", not freeze and rd(0x9D) == 0,
     string.format("freeze=%s 9D=%02X", tostring(freeze), rd(0x9D)))
   check_mounted("brry_sim_riding", d)
+  adv(2)
   check_oam_invariants("brry_sim")
   shot("dual_berry_egg_simultaneous")
   end_check("berry", d)
@@ -1375,6 +1426,8 @@ local function scenario_dual_oam_render_scan()
     end
   end
   local scan_fail, first_detail, n_yoshis_seen = 0, nil, 0
+  local base_changes = 0
+  local first_b1, first_b2 = nil, nil
   for i = 1, 20 do
     if i % 5 == 1 then
       joypad.set({ Right = true }, 1); joypad.set({ Right = true }, 2)
@@ -1384,6 +1437,9 @@ local function scenario_dual_oam_render_scan()
     emu.frameadvance()
     local fails, n_active, n_yoshis = eval_oam_invariants()
     if n_yoshis >= 2 then n_yoshis_seen = n_yoshis_seen + 1 end
+    local cb1, cb2 = rd(0x15EA + d.p1), rd(0x15EA + d.p2)
+    if first_b1 == nil then first_b1, first_b2 = cb1, cb2
+    elseif cb1 ~= first_b1 or cb2 ~= first_b2 then base_changes = base_changes + 1 end
     if #fails > 0 then
       scan_fail = scan_fail + 1
       if not first_detail then
@@ -1399,9 +1455,11 @@ local function scenario_dual_oam_render_scan()
   check("oam_scan_bases_distinct_pairs",
     b1 ~= b2 and (b1 + 4) ~= b2 and (b2 + 4) ~= b1 and b1 % 4 == 0 and b2 % 4 == 0,
     string.format("p1_base=%02X p2_base=%02X pairs=%02X+4,%02X+4", b1, b2, b1, b2))
-  -- P1 Yoshi is drawn by vanilla player code with dynamic tiles at a base that can
-  -- lag $15EA by one frame; P2 Yoshi is drawn by YoshiDraw as fixed tiles 0x24/0x26.
-  -- Scan the live sprite OAM buffer for visible pairs rather than trusting $15EA.
+  check("oam_scan_bases_stable", base_changes == 0,
+    string.format("base_changes=%d first=%02X/%02X", base_changes, first_b1 or 0, first_b2 or 0))
+  -- P1 Yoshi is drawn by vanilla player code with dynamic tiles at fixed base
+  -- $50/$54; P2 Yoshi is drawn by YoshiDraw as fixed tiles 0x24/0x26. Scan the
+  -- live sprite OAM buffer for visible pairs and verify they match $15EA.
   local function scan_visible_pair(t1, t2)
     for b = 0, 0xFC, 4 do
       local x0, y0, a0 = rd(0x300 + b), rd(0x301 + b), rd(0x303 + b)
@@ -1428,6 +1486,8 @@ local function scenario_dual_oam_render_scan()
     and (p1x0 ~= p2x0 or p1x1 ~= p2x1 or p1y0 ~= p2y0 or p1y1 ~= p2y1),
     string.format("p1@%s x=%s/%s p2@%s x=%s/%s", tostring(p1base), tostring(p1x0), tostring(p1x1),
       tostring(p2base), tostring(p2x0), tostring(p2x1)))
+  check("oam_scan_visible_matches_15EA", p1base == b1 and p2base == b2,
+    string.format("p1 draw=%s reg=%02X p2 draw=%s reg=%02X", tostring(p1base), b1, tostring(p2base), b2))
   info(string.format("oam_render p1[base=%s x=%s/%s y=%s/%s] p2[base=%s x=%s/%s y=%s/%s]",
     tostring(p1base), tostring(p1x0), tostring(p1x1), tostring(p1y0), tostring(p1y1),
     tostring(p2base), tostring(p2x0), tostring(p2x1), tostring(p2y0), tostring(p2y1)))
@@ -1456,6 +1516,7 @@ local ok_main, msg_main = xpcall(function()
     { "dual_flutter", scenario_dual_flutter },
     { "dual_dismount_mount", scenario_dual_dismount_mount },
     { "dual_tongue_both", scenario_dual_tongue_both },
+    { "dual_free_yoshi_shared", scenario_dual_free_yoshi_shared },
     { "dual_berries_egg", scenario_dual_berries_egg },
     { "dual_shell_abilities", scenario_dual_shell_abilities },
     { "dual_damage_death", scenario_dual_damage_death },

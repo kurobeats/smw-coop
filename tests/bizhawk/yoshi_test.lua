@@ -399,6 +399,20 @@ local function scenario_oam_full_case(tag, near_full)
       0x04A0 + a0_idx, a0_pre, a0_post))
   H.check(tag .. "_oam_window_full", occupied == 44,
     "occupied=" .. occupied .. "/44 active=" .. active_after)
+  -- A non-Yoshi multi-tile sprite must clamp at $F8 rather than write past $03FF.
+  local ns = 1
+  H.wr(0x14C8 + ns, 8)
+  H.wr(0x9E + ns, 0x04)
+  H.wr(0x1540 + ns, 0)
+  H.wr(0x1588 + ns, 0)
+  H.set_pos(ns, H.x16(fy), H.y16(fy))
+  emu.frameadvance()
+  memory.usememorydomain("WRAM")
+  local nbase = H.rd(0x15EA + ns)
+  H.check(tag .. "_non_yoshi_full_oam_base_clamped", nbase % 4 == 0 and nbase <= 0xF8,
+    string.format("base=%02X", nbase))
+  H.wr(0x14C8 + ns, 0)
+  emu.frameadvance()
   H.check_oam_invariants(tag)
   oam_reset_restore()
 end

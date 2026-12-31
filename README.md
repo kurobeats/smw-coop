@@ -32,7 +32,8 @@ What this build adds compared to the original repo
     Yoshi bounce and net-door punching/passage. Two players can ride separate
     Yoshis at once with independent tongue/eating/egg/shell-ability state;
     Luigi's dismount key matches Mario (`A`), with `Down+A` kept as a legacy
-    shortcut.
+    shortcut. P1's ridden Yoshi uses a fixed OAM pair and sprite OAM bases are
+    reserved/stable across frames; free Yoshis cannot disturb rider timers.
 - **Existing behaviour kept:** simultaneous 2-player co-op, separate P1/P2
   graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
   and the 3-player/small-player build flags.
@@ -47,5 +48,5 @@ abilities, damage/death, baby bounce, and OAM/render checks).
 Known limitations: tested in BizHawk via scripted emulator tests, not yet on
 real SNES hardware/OBS capture; dense scenes with 11 active sprites slow down
 in both riding and count-matched control runs (scene CPU load, not
-riding-specific); a non-Yoshi multi-tile sprite at full OAM can still overflow
-the last sprite OAM entry.
+riding-specific); at full sprite OAM the last non-Yoshi multi-tile sprite is
+clamped to `$F8` and may overlap the last slot instead of overflowing.

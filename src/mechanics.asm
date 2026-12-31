@@ -129,32 +129,36 @@ YoshiMainHookFar:
     PHY
     LDY $0F65
     LDA $160E,y
-    BEQ .notriding
+    BEQ .nop2
     DEC A
     STA $146C
     CPX $146C
-    BEQ .skipluigi
+    BNE .notp2yoshi
+    JMP .skipluigi
+.notp2yoshi
     LDA $00C2,x
     BNE .p1vanilla
-    ; Free Yoshi must not touch Luigi's shared egg-lay timer or freeze state.
-    LDA $18DE
-    PHA
-    LDA #$00
-    STA $18DE
-    JSL YoshiMainTrampoline
-    PLA
-    STA $18DE
-    BRA .done
-.notriding
+    JMP .freeyoshi
+.nop2
     LDA $00C2,x
-    BEQ .callvanilla
+    BNE .p1vanilla
+    JMP .freeyoshi
 .p1vanilla
     PHX
     JSL YoshiMainTrampoline
     PLX
     LDA $00C2,x
     CMP #$02
-    BNE .done
+    BEQ .runaway
+    CMP #$01
+    BEQ .p1fixed
+    JMP .done
+.p1fixed
+    ; Keep P1's ridden Yoshi at the allocator's fixed pair.
+    LDA #$50
+    STA $15EA,x
+    JMP .done
+.runaway
     ; Vanilla knocked Mario off Yoshi (run-away state 2); keep co-op Yoshi free.
     LDA #$00
     STA $00C2,x
@@ -181,9 +185,26 @@ YoshiMainHookFar:
     STZ $1410
     STZ $18E7
     STZ $191B
-    BRA .done
-.callvanilla
+    JMP .done
+.freeyoshi
+    ; A free Yoshi's vanilla main must not modify any rider's shared timers or
+    ; trigger the rider egg-lay freeze; save/restore all shared state around it.
+    %YoshiStateSaveTmp()
+    LDA #$00
+    STA $18DE
+    LDA $187A
+    BEQ .free_call
+    ; Don't let a free Yoshi steal the vanilla slot pointer P1's rider uses.
+    LDA $18DF
+    PHA
     JSL YoshiMainTrampoline
+    PLA
+    STA $18DF
+    BRA .free_done
+.free_call
+    JSL YoshiMainTrampoline
+.free_done
+    %YoshiStateLoadTmp()
 .done
     PLY
     PLX

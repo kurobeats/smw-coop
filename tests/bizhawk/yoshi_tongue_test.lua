@@ -448,6 +448,35 @@ local function scenario_berry_egg(fy, lx)
   shot("berry_egg")
 end
 
+local function scenario_berry_gate(fy, lx)
+  info("== SCENARIO berry_gate")
+  mount_luigi(fy, lx, "gate")
+  face_right()
+  local function setup_gate(ac, eff)
+    wr(0x18AC, ac); wr(0x14, eff)
+    wr(0x18D5, 1); wr(0x18D6, 2); wr(0x18DA, 0); wr(0x18DE, 0)
+    wr(0x1564 + fy, 0x1D) -- TickSpriteTimers decrements to $1C this frame
+  end
+  setup_gate(0x26, 0x00)
+  emu.frameadvance()
+  check("gate_18AC_ge26_skips_berry", rd(0x18DE) == 0 and rd(0x18D5) == 1 and rd(0x18DA) == 0,
+    string.format("18AC=26 18D5=%02X 18D6=%02X 18DA=%02X 18DE=%02X 1564=%02X",
+      rd(0x18D5), rd(0x18D6), rd(0x18DA), rd(0x18DE), rd(0x1564 + fy)))
+  setup_gate(0x10, 0x18)
+  emu.frameadvance()
+  check("gate_effect_18_skips_berry", rd(0x18DE) == 0 and rd(0x18D5) == 1 and rd(0x18DA) == 0,
+    string.format("18AC=10 14=%02X 18D5=%02X 18D6=%02X 18DA=%02X 18DE=%02X 1564=%02X",
+      rd(0x14), rd(0x18D5), rd(0x18D6), rd(0x18DA), rd(0x18DE), rd(0x1564 + fy)))
+  setup_gate(0x00, 0x00)
+  emu.frameadvance()
+  check("gate_control_lays_egg", rd(0x18DE) == 0x20 and rd(0x18D5) == 0 and rd(0x18DA) == 0x6A,
+    string.format("18AC=00 14=%02X 18D5=%02X 18D6=%02X 18DA=%02X 18DE=%02X 1564=%02X",
+      rd(0x14), rd(0x18D5), rd(0x18D6), rd(0x18DA), rd(0x18DE), rd(0x1564 + fy)))
+  wr(0x18AC, 0); wr(0x18DE, 0); wr(0x18DA, 0); wr(0x18D5, 0); wr(0x18D6, 0); wr(0x1564 + fy, 0)
+  check("gate_still_riding", rd(0x160E + lx) == fy + 1,
+    string.format("160E_l=%d fy=%d", rd(0x160E + lx), fy))
+end
+
 local function scenario_two_yoshi_egg(fy, lx)
   info("== SCENARIO two_yoshi_egg")
   mount_luigi(fy, lx, "twoegg")
@@ -555,6 +584,7 @@ local ok_main, msg_main = xpcall(function()
     { "tongue_eat", scenario_tongue_eat },
     { "tongue_spit", scenario_tongue_spit },
     { "berry_egg", scenario_berry_egg },
+    { "berry_gate", scenario_berry_gate },
     { "two_yoshi_egg", scenario_two_yoshi_egg },
   }
   for _, sc in ipairs(scenarios) do

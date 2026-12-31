@@ -498,7 +498,9 @@ local function run_latency(label, riding, test)
     end
   else
     start = snap_state(fy, lx)
-    local btn = (test == "right" and "Right") or (test == "left" and "Left") or "A"
+    -- While riding, B jumps/flutters and A dismounts (P1 parity).
+    local btn = (test == "right" and "Right") or (test == "left" and "Left")
+      or ((riding and "B") or "A")
     for i = 1, 15 do
       joypad.set({ [btn] = true }, 2)
       emu.frameadvance()

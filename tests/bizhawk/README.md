@@ -45,7 +45,22 @@ each scenario. No stale `C:/Users/kurob/*.state` or PNG files are used.
   sequentially/simultaneously; shell ability parity; independent hurt/death
   cleanup; baby bounce; third-free-Yoshi shared-timer/`$18DF` isolation;
   live-OAM stable-base/render/DMA scan. Expected: `SUMMARY pass=253 fail=0`.
+- `yoshi_unit_test.lua` - narrow isolation checks from a clean-boot fixture
+  (own output dir `C:/Users/kurob/smw-coop-unit-results`): P1 fixed OAM pair
+  draw/high-table invariants, non-Yoshi slot reservation with non-drawing
+  status-7 sprites, full-OAM non-Yoshi `$F8` clamp, free-Yoshi shared-state
+  restore vs non-free control and `$18DF` preservation, berry-gate high-AC/
+  effect-frame/control branches. Expected: `SUMMARY pass=14 fail=0`.
+- `pixel_check.py` - host-side pixel oracle for fetched dual screenshots:
+  verifies 256x224 size, crop SHA-256 goldens for P1/P2 Yoshi regions in
+  setup/tongue/egg/shell screenshots, and semantic green/white palette pixel
+  counts. Expected: `SUMMARY pass=20 fail=0` (screenshots stay ignored under
+  `build/test-results/`).
 - `lag_measure.lua` - frame-time/lag measurement over riding, busy
+  single-Yoshi controls including count-matched busy-10 free-Yoshi control,
+  hidden-Yoshi busy-11 controls, quiet and input-latency scenarios; emits
+  `PASS/FAIL lag_budget_*` checks (quiet lag<=2, busy-10 ride<=12 and within
+  12 of free control, busy-11 ride/free/count-matched controls within 12).
   single-Yoshi (including count-matched active-11 controls), hidden-Yoshi and
   input scenarios; reports per-condition wall time, emu FPS and frame spikes.
 
@@ -77,7 +92,10 @@ ssh -o BatchMode=yes kurob@junkrat "mkdir C:\\Users\\kurob\\smw-coop-test-result
 /tmp/runbiz.sh tests/bizhawk/yoshi_abilities_test.lua C:/Users/kurob/smw-coop-abilities-results/yoshi_abilities.log 180
 /tmp/runbiz.sh tests/bizhawk/yoshi_tongue_test.lua C:/Users/kurob/smw-coop-tongue-results/yoshi_tongue.log 180
 /tmp/runbiz.sh tests/bizhawk/yoshi_dual_yoshi_test.lua C:/Users/kurob/smw-coop-dual-results/yoshi_dual.log 180
+/tmp/runbiz.sh tests/bizhawk/yoshi_unit_test.lua C:/Users/kurob/smw-coop-unit-results/yoshi_unit_run.log 100
 scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-abilities-results/*" build/test-results/
+scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-dual-results/dual_*.png" build/test-results/
+python3 tests/bizhawk/pixel_check.py build/test-results/
 
 # optional lag measurement run
 /tmp/runbiz.sh tests/bizhawk/lag_measure.lua C:/Users/kurob/smw-coop-test-results/lag_measure.log 300
@@ -91,8 +109,18 @@ scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-test-results/*" b
 
 Current expected result: `SUMMARY pass=304 fail=0 expected_fail=0` for
 `yoshi_test.lua`, `SUMMARY pass=169 fail=0` for `yoshi_abilities_test.lua`,
-`SUMMARY pass=69 fail=0` for `yoshi_tongue_test.lua`, and
-`SUMMARY pass=253 fail=0` for `yoshi_dual_yoshi_test.lua`.
+`SUMMARY pass=69 fail=0` for `yoshi_tongue_test.lua`,
+`SUMMARY pass=253 fail=0` for `yoshi_dual_yoshi_test.lua`, and
+`SUMMARY pass=14 fail=0` for `yoshi_unit_test.lua`; `pixel_check.py` expects
+`SUMMARY pass=20 fail=0`; `lag_measure.lua` emits `PASS lag_budget_*` for all
+10 budget checks (quiet <=2 lag; busy-10 ride <=12 and within 12 of free
+control; busy-11 ride/free/count-matched controls within 12; scene-saturated
+busy-11 is ~300 lag for all controls).
+
+Narrow tests and mutation sensitivity were also checked with temporary ROM
+mutants (fixed base `#$54`, removed non-Yoshi placeholder, removed free-Yoshi
+save/restore, disabled berry gate): each mutant failed the targeted narrow
+check (logs kept under ignored `build/test-results/issues-fix/mutation/`).
 
 P2 dismount matches P1 (`A`); legacy `Down+A` also dismounts. Use `B` for
 normal Luigi jumps/flutter tests (on-foot `A` is spin jump; while mounted `A`

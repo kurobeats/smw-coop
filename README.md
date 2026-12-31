@@ -33,7 +33,9 @@ What this build adds compared to the original repo
     Yoshis at once with independent tongue/eating/egg/shell-ability state;
     Luigi's dismount key matches Mario (`A`), with `Down+A` kept as a legacy
     shortcut. P1's ridden Yoshi uses a fixed OAM pair and sprite OAM bases are
-    reserved/stable across frames; free Yoshis cannot disturb rider timers.
+    reserved/stable across frames; free Yoshis cannot disturb rider timers;
+    P2 idle mouth work is skipped except a cached front-block berry probe,
+    reducing busy-10 riding lag from 77 to 11 frames per 600 at 60 Hz.
 - **Existing behaviour kept:** simultaneous 2-player co-op, separate P1/P2
   graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
   and the 3-player/small-player build flags.
@@ -45,8 +47,9 @@ scenarios, plus the dual-Yoshi-on-screen suite covering both players' mount,
 dismount, movement, flutter, tongues/eating/spitting, berries/eggs, shell
 abilities, damage/death, baby bounce, and OAM/render checks).
 
-Known limitations: tested in BizHawk via scripted emulator tests, not yet on
-real SNES hardware/OBS capture; dense scenes with 11 active sprites slow down
-in both riding and count-matched control runs (scene CPU load, not
-riding-specific); at full sprite OAM the last non-Yoshi multi-tile sprite is
-clamped to `$F8` and may overlap the last slot instead of overflowing.
+Known limitations: scripted BizHawk tests + pixel/screenshot checks, with
+real SNES/OBS hardware verification pending (being tested separately); dense
+scenes with 11 active sprites still saturate the scene (~300 lag frames/600)
+in both riding and count-matched controls; at full sprite OAM the last
+non-Yoshi multi-tile sprite is clamped to `$F8` and may overlap the last slot
+instead of overflowing.

@@ -342,6 +342,7 @@ ClearP2YoshiState_L:
     STA $7FAD20
     STA $7FAD22
     STA $7FAD26
+    STA $7FAD46
     PLX
     RTL
 
@@ -1613,6 +1614,7 @@ YoshiFollow:
     BNE .notzero
     LDA #$00
     STA $7FAD20
+    STA $7FAD46
     JSR ExtraYoshiDraw
     RTS
 .notzero
@@ -1794,6 +1796,7 @@ YoshiFollow:
     LDA #$00
     STA $160E,x
     STA $7FAD20
+    STA $7FAD46
     LDA #$C0
     STA $AA,x
     LDA $157C,y
@@ -1818,9 +1821,61 @@ YoshiFollow:
 .clear
     LDA #$00
     STA $160E,x
+    STA $7FAD46
 .ret
     RTS
 
+
+; Returns A=1 when Yoshi's mouth block cell/facing changed (or refresh),
+; updating the 3-byte cache at $7FAD40-$7FAD42; valid flag $7FAD46.
+; X = Yoshi slot; preserves X.
+P2BerryBlockChanged:
+    LDA $E4,x
+    LDY $157C,x
+    BEQ .right
+    SEC
+    SBC #$04
+    BRA .havex
+.right
+    CLC
+    ADC #$14
+.havex
+    AND #$F0
+    STA $7FAD48
+    LDA $D8,x
+    CLC
+    ADC #$08
+    AND #$F0
+    STA $7FAD49
+    LDA $157C,x
+    STA $7FAD4A
+    LDA $7FAD46
+    BEQ .changed
+    LDA $7FAD48
+    CMP $7FAD40
+    BNE .changed
+    LDA $7FAD49
+    CMP $7FAD41
+    BNE .changed
+    LDA $7FAD4A
+    CMP $7FAD42
+    BNE .changed
+    LDA $14
+    AND #$3F
+    BEQ .changed
+    LDA #$00
+    RTS
+.changed
+    LDA #$01
+    STA $7FAD46
+    LDA $7FAD48
+    STA $7FAD40
+    LDA $7FAD49
+    STA $7FAD41
+    LDA $7FAD4A
+    STA $7FAD42
+    LDA #$01
+    RTS
 
 ; Vanilla mouth state for Luigi's ridden Yoshi (egg lay, tongue, eat/spit).
 ; Y = Yoshi slot, X = Luigi slot on entry; preserves X/Y.
@@ -1947,6 +2002,47 @@ YoshiAbilities:
 .mouth3
     DEC A
     TAX				; X = Yoshi slot
+    ; Idle mouth state costs a lot in busy scenes (berry probe every frame).
+    ; Run full vanilla mouth state for active tongue/swallow/drop/ability
+    ; states, but for idle only probe when the front block or facing changes
+    ; (plus a slow refresh).
+    LDA $14A3
+    ORA $18AC
+    ORA $18AE
+    ORA $1594,x
+    BNE .mouth3_run
+    LDA $0DA9			; P2 tongue/spit button (Y/X) pressed
+    AND #$40
+    BNE .mouth3_run
+    LDA $0DA7
+    AND #$40
+    BNE .mouth3_run
+    LDA $1564,x
+    BNE .mouth3_after
+    LDA $14
+    AND #$03
+    BNE .mouth3_after
+    JSR P2BerryBlockChanged
+    BEQ .mouth3_after
+    ; Idle berry probe only: call vanilla berry-in-front check directly.
+    LDA $15E9
+    PHA
+    STX $15E9
+    PHB
+    LDA #$01
+    PHA
+    PLB
+    JSL $02D0D4			; YoshiFindBerryInFront_L
+    PLB
+    PLA
+    STA $15E9
+    LDX $0F65
+    LDA $160E,x
+    BEQ .mouth3_after
+    DEC A
+    TAX
+    JMP .mouth3_after
+.mouth3_run
     LDA #$01
     STA $00C2,x			; vanilla routines require mounted state
     LDA $16
@@ -1980,6 +2076,7 @@ YoshiAbilities:
     STA $15
     PLA
     STA $16
+.mouth3_after
     LDX $0F65
     LDA $160E,x
     BNE .mouth4

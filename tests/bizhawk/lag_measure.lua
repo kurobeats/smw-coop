@@ -307,6 +307,7 @@ local function input_for_step(mode, i)
   return {}
 end
 
+local perf = {}
 local function run_tick_wall(label, riding, busy, hide_yoshi, free_yoshi, input_mode, realtime)
   local st = setup_state(riding, busy, hide_yoshi, free_yoshi)
   release_all()
@@ -372,6 +373,7 @@ local function run_tick_wall(label, riding, busy, hide_yoshi, free_yoshi, input_
   log(string.format("STATE %s setup_ok=%s mounted_at=%s active=%d slots=%s cam=%d,%d L=%d,%d Y=%d,%d P1=%d,%d spawn=%s flags=%02X mode=%02X",
     label, tostring(st.ok), tostring(st.mounted_at), st.active, st.slots,
     st.camx, st.camy, st.lx16, st.ly16, st.yx16, st.yy16, st.p1x, st.p1y, st.spawn_sig, st.flags, st.mode))
+  if realtime then perf[label] = { lag = n - t14, ticks = t14 } end
   return st
 end
 
@@ -562,6 +564,7 @@ local function run_all()
   -- pair = { ride_label, ctrl_label, ride_busy, ctrl_busy, ctrl_hide, ctrl_free }
   local busy_pairs = {
     { "ride_busy10_walk", "ctrl_noyoshi_busy10_walk", 7, 7, true, false },
+    { "ride_busy10_walk", "free_yoshi_busy10_walk", 7, 7, false, true },
     { "ride_busy11_walk", "ctrl_noyoshi_busy11_walk", 8, 8, true, false },
     { "ride_busy11_walk", "ctrl_noyoshi_busy11_plus_walk", 8, 9, true, false },
     { "ride_busy11_walk", "free_yoshi_busy11_walk", 8, 8, false, true },
@@ -630,6 +633,31 @@ local function run_all()
     run_tick_wall(c[1], c[2], c[3], c[4], false, c[5], true)
   end
   run_busy_ticks("rt", true)
+  for _, l in ipairs({ "base_idle", "ride_idle", "base_walk", "ride_walk" }) do
+    local p = perf[l]
+    log(string.format("%s lag_budget_quiet_%s lag=%s budget=2",
+      (p and p.lag <= 2) and "PASS" or "FAIL", l, p and tostring(p.lag) or "missing"))
+  end
+  for rep = 1, 2 do
+    local ride = perf[string.format("rt_r%d_ride_busy10_walk", rep)]
+    local free = perf[string.format("rt_r%d_free_yoshi_busy10_walk", rep)]
+    log(string.format("%s lag_budget_busy10_ride_r%d lag=%s budget=12",
+      (ride and ride.lag <= 12) and "PASS" or "FAIL", rep, ride and tostring(ride.lag) or "missing"))
+    log(string.format("%s lag_budget_busy10_ride_vs_free_r%d ride=%s free=%s diff<=12",
+      (ride and free and (ride.lag - free.lag) <= 12) and "PASS" or "FAIL", rep,
+      ride and tostring(ride.lag) or "missing", free and tostring(free.lag) or "missing"))
+    local ride11 = perf[string.format("rt_r%d_ride_busy11_walk", rep)]
+    local free11 = perf[string.format("rt_r%d_free_yoshi_busy11_walk", rep)]
+    local plus11 = perf[string.format("rt_r%d_ctrl_noyoshi_busy11_plus_walk", rep)]
+    local okrel = ride11 and free11 and plus11
+      and math.abs(ride11.lag - free11.lag) <= 12
+      and math.abs(ride11.lag - plus11.lag) <= 12
+    log(string.format("%s lag_budget_busy11_scene_load_r%d ride=%s free=%s ctrl11=%s diff<=12",
+      okrel and "PASS" or "FAIL", rep,
+      ride11 and tostring(ride11.lag) or "missing",
+      free11 and tostring(free11.lag) or "missing",
+      plus11 and tostring(plus11.lag) or "missing"))
+  end
 end
 
 local ok_main, msg_main = xpcall(run_all, debug.traceback)

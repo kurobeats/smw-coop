@@ -661,6 +661,61 @@ NewYoshiHatchCheck:
 		STA $151C,x
 		RTL
 
+; Returns Z=1 when P1 ($D1/$D2) or Luigi (slot $0F65) is within the vanilla
+; ~32px horizontal window of the egg sprite X ($E4/$14E0,x). Preserves Y.
+CheckEggProximity:
+		PHY
+		LDA $D1
+		SEC
+		SBC $E4,x
+		LDA $D2
+		SBC $14E0,x
+		BEQ .p1_low
+		CMP #$FF
+		BNE .check_luigi
+		LDA $D1
+		SEC
+		SBC $E4,x
+		CMP #$E0
+		BCS .near
+		BRA .check_luigi
+.p1_low
+		LDA $D1
+		SEC
+		SBC $E4,x
+		CMP #$20
+		BCC .near
+.check_luigi
+		LDY $0F65
+		LDA $E4,y
+		SEC
+		SBC $E4,x
+		LDA $14E0,y
+		SBC $14E0,x
+		BEQ .luigi_low
+		CMP #$FF
+		BNE .far
+		LDA $E4,y
+		SEC
+		SBC $E4,x
+		CMP #$E0
+		BCS .near
+		BRA .far
+.luigi_low
+		LDA $E4,y
+		SEC
+		SBC $E4,x
+		CMP #$20
+		BCC .near
+.far
+		PLY
+		LDA #$01
+		RTL
+.near
+		PLY
+		LDA #$00
+		RTL
+
 pushpc
 org $00A0F6			; keep Continue/End menu available in co-op even on fresh files
 JML ContinueCheck
@@ -671,9 +726,15 @@ pushpc
 org $0289DF			; Yoshi egg from block: count Yoshis
 JSL NewYoshiEggCheck
 NOP #24
-org $01F781			; level-placed Yoshi egg hatching
+org $01F76E			; level-placed Yoshi egg: hatch when P1 or Luigi is near
+JSL CheckEggProximity
+BNE .nohatch
+STZ $187B,x
+JSL $01F751
+NOP #6
 JSL NewYoshiHatchCheck
 NOP #8
+.nohatch			; $01F78D: draw the egg after skipping the hatch
 pullpc
 
 pushpc

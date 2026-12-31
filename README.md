@@ -27,17 +27,21 @@ What this build adds compared to the original repo
     checkerboard platforms, Hammer Bro flying platform, coin-game cloud,
     light switch, springboards.
   - Carry/kick for shells, throw blocks, Yoshi eggs; Yoshi riding with
-    mounting, flutter jump, dismount, damage protection, and Yoshi graphics,
-    plus baby Yoshi bounce and net-door punching/passage.
+    mounting, flutter jump, dismount, damage protection, Yoshi graphics,
+    P2 tongue/eating/swallowing/spitting and berry-rule egg laying, plus baby
+    Yoshi bounce and net-door punching/passage.
 - **Existing behaviour kept:** simultaneous 2-player co-op, separate P1/P2
   graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
   and the 3-player/small-player build flags.
 
 Automated BizHawk regression coverage lives in `tests/bizhawk/` (Luigi Yoshi
-rendering/OAM/VRAM, mount/dismount, hurt/death, two-Yoshi and lag scenarios).
+rendering/OAM/VRAM, mount/dismount, hurt/death, flutter, baby bounce, net
+door, egg hatch/block spawn, tongue/eat/spit/egg laying, two-Yoshi and lag
+scenarios).
 
 Known limitations: tested in BizHawk via scripted emulator tests, not yet on
 real SNES hardware/OBS capture; dense scenes with 11 active sprites slow down
 in both riding and count-matched control runs (scene CPU load, not
 riding-specific); a non-Yoshi multi-tile sprite at full OAM can still overflow
-the last sprite OAM entry.
+the last sprite OAM entry; if both players ride Yoshis at once they still
+share vanilla global mouth/berry/egg-lay timers.

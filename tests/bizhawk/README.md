@@ -21,6 +21,20 @@ each scenario. No stale `C:/Users/kurob/*.state` or PNG files are used.
   sprites pushing OAM bases through $C0..$FC), OAM full/near-full Yoshi bounds,
   and render/DMA sweep over frames 0..12 in both directions plus forced
   `$1602=$0D/$0F` clamp-to-frame-0 render/DMA checks.
+- `yoshi_abilities_test.lua` - standalone abilities/egg scenarios from a
+  clean boot (own output dir `C:/Users/kurob/smw-coop-abilities-results`):
+  flutter on foot/riding, on-foot and mounted baby bounce, net door, Yoshi egg
+  proximity hatch near Luigi and P1-only with 0/1/2 active Yoshis, egg contact hatch with
+  0/1/2 active Yoshis, YI2 Yoshi ? block spawn for 0/1/2 active Yoshis (restores
+  the tile `$7E:CE66` to `$26` and jumps under it), vanilla Yoshi ability probe,
+  mount/dismount and damage. Expected: `SUMMARY pass=169 fail=0`.
+- `yoshi_tongue_test.lua` - Luigi Yoshi vanilla abilities from a clean boot
+  (own output dir `C:/Users/kurob/smw-coop-tongue-results`): P2 Y tongue
+  extend/hold/retract with `$14A3` and `$0200` tongue OAM, swallow enemy,
+  catch-and-spit held enemy, two-pink-berry egg lay (`$18DE` -> sprite
+  `$2C`), and the same egg lay with a second free Yoshi active (asserts the
+  shared `$18DE` countdown lasts ~31 frames, one egg, no `$9D` freeze).
+  Expected: `SUMMARY pass=64 fail=0`.
 - `lag_measure.lua` - frame-time/lag measurement over riding, busy
   single-Yoshi (including count-matched active-11 controls), hidden-Yoshi and
   input scenarios; reports per-condition wall time, emu FPS and frame spikes.
@@ -49,6 +63,11 @@ ssh -o BatchMode=yes kurob@junkrat "mkdir C:\\Users\\kurob\\smw-coop-test-result
 # run sequentially through existing local wrapper (/tmp/runbiz.sh)
 /tmp/runbiz.sh tests/bizhawk/yoshi_test.lua C:/Users/kurob/smw-coop-test-results/yoshi_test.log 120
 
+# optional abilities regression run (own output dir)
+/tmp/runbiz.sh tests/bizhawk/yoshi_abilities_test.lua C:/Users/kurob/smw-coop-abilities-results/yoshi_abilities.log 180
+/tmp/runbiz.sh tests/bizhawk/yoshi_tongue_test.lua C:/Users/kurob/smw-coop-tongue-results/yoshi_tongue.log 180
+scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-abilities-results/*" build/test-results/
+
 # optional lag measurement run
 /tmp/runbiz.sh tests/bizhawk/lag_measure.lua C:/Users/kurob/smw-coop-test-results/lag_measure.log 300
 
@@ -59,7 +78,9 @@ scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-test-results/*" b
 
 ## Expected baseline
 
-Current expected result: `SUMMARY pass=302 fail=0 expected_fail=0`.
+Current expected result: `SUMMARY pass=302 fail=0 expected_fail=0` for
+`yoshi_test.lua`, `SUMMARY pass=169 fail=0` for `yoshi_abilities_test.lua`,
+and `SUMMARY pass=64 fail=0` for `yoshi_tongue_test.lua`.
 
 `mechanics_dismount_no_remount_60f` enforces the dismount regression: `$160E`
 clears and stays 0 for 60 frames with no input, and Yoshi stays status 8/free

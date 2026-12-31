@@ -113,20 +113,45 @@ YoshiMainHook:
 PHX
 LDX $0F65
 LDA $160E,x
-BEQ +
+BEQ .notriding
 DEC A
 STA $146C
 PLX
 CPX $146C
-BEQ ++
-JMP $EBCA
-+
+BEQ .skipluigi
+LDA $00C2,x
+BNE .vanilla
+; Free Yoshi must not touch Luigi's shared egg-lay timer or freeze state.
+LDA $18DE
+PHA
+STZ $18DE
+JSR $EBCA
+PLA
+STA $18DE
+RTS
+.notriding
 PLX
+.vanilla
 JMP $EBCA
-++
-    RTS
+.skipluigi
+RTS
 org $018636			; sprite main table entry 0x35 -> hook
 dw YoshiMainHook
+pullpc
+
+pushpc
+org $01FFEF			; bank 1 freespace: vanilla mouth helpers with DB=1
+YoshiMouthTrampoline:
+PHB
+LDA #$01
+PHA
+PLB
+JSR $F0A2			; YoshiMouthState
+PLB
+RTL
+YoshiEatsBerryTrampoline:
+JSR $F0D3			; YoshiEatsBerry
+RTL
 pullpc
 
 GoalWalk:
@@ -1359,6 +1384,7 @@ YoshiFollow:
     LDA #$05
 .setframe
     STA $1602,y
+    JSR YoshiAbilities
     JSR YoshiDraw
     JSR ExtraYoshiDraw
     LDX $0F65
@@ -1378,6 +1404,21 @@ YoshiFollow:
     STA $B6,x
     LDA #$1E
     STA $154C,y			; suppress remount until hop lands or clears Yoshi above
+    ; Drop any tongue/mouth state so a remount starts clean.
+    LDA $160E,y
+    BMI .no_caught
+    PHX
+    TAX
+    STZ $15D0,x
+    PLX
+.no_caught
+    LDA #$FF
+    STA $160E,y
+    LDA #$00
+    STA $1594,y
+    STA $151C,y
+    STZ $18AE
+    STZ $18AC
     LDA #$00
     STA $160E,x
     LDA #$C0
@@ -1406,6 +1447,187 @@ YoshiFollow:
     STA $160E,x
 .ret
     RTS
+
+
+; Vanilla mouth state for Luigi's ridden Yoshi (egg lay, tongue, eat/spit).
+; Y = Yoshi slot, X = Luigi slot on entry; preserves X/Y.
+YoshiAbilities:
+    PHX
+    PHY
+    ; --- egg lay timer ($18DE) while Luigi is grounded ---
+    LDX $0F65
+    LDA $1588,x
+    BIT #$04
+    BEQ .noegg
+    LDA $18DE
+    BEQ .noegg
+    DEC $18DE
+    LDA $18DE
+    CMP #$02
+    BNE .noegg
+    LDX $0F65
+    LDA $160E,x
+    BEQ .noegg
+    DEC A
+    TAX				; X = Yoshi slot
+    JSL $02A9E4			; FindFreeSpriteSlot_L -> Y = egg slot
+    BMI .noegg
+    LDA #$09
+    STA $14C8,y
+    LDA #$2C
+    STA $9E,y
+    LDA $157C,x
+    STA $0F			; facing
+    PHY
+    PHY
+    LDY $0F
+    LDA $E4,x
+    CLC
+    ADC.w .egg_xoff,y
+    PLY
+    STA $00E4,y
+    LDY $0F
+    LDA $14E0,x
+    ADC.w .egg_xoff_hi,y
+    PLY
+    STA $14E0,y
+    LDA $D8,x
+    CLC
+    ADC #$08
+    STA $00D8,y
+    LDA $14D4,x
+    ADC #$00
+    STA $14D4,y
+    PHX
+    TYX
+    JSL $07F7D2			; InitSpriteTables
+    LDY $0F
+    LDA.w .egg_speeds,y
+    STA $B6,x
+    LDA #$F0
+    STA $AA,x
+    LDA #$10
+    STA $154C,x
+    LDA $18DA
+    STA $151C,x
+    PLX
+.noegg
+    ; --- vanilla mouth state with P2 input ---
+    LDX $0F65
+    LDA $160E,x
+    BNE .mouth1
+    JMP .done
+.mouth1
+    DEC A
+    TAX				; X = Yoshi slot
+    STZ $15A0,x			; keep tongue drawing enabled on screen
+    STZ $186C,x
+    ; Copy Yoshi ability berry result only when set this frame.
+    LDA $141E
+    BEQ .noability
+    STA $1410
+    STZ $141E
+    STZ $18E7
+    STZ $191B
+    LDA #$01
+    STA $15DC,x
+.noability
+    ; $18DC: Luigi ducking on Yoshi (grounded + down held).
+    STZ $18DC
+    LDX $0F65
+    LDA $1588,x
+    BIT #$04
+    BEQ .noduck
+    LDA $0DA3
+    BIT #$04
+    BEQ .noduck
+    INC $18DC
+.noduck
+    LDX $0F65
+    LDA $160E,x
+    BNE .mouth2
+    JMP .done
+.mouth2
+    DEC A
+    TAX				; X = Yoshi slot
+    ; Vanilla YoshiDrawBody berry timer trigger (before mouth state).
+    ; Skip while a held enemy suppresses it, matching YoshiDrawBody.
+    LDA $18AC
+    BEQ .berrycheck
+    CMP #$26
+    BCS .nomouth
+    LDA $14			; EffectFrame
+    AND #$18
+    BNE .nomouth
+.berrycheck
+    LDA $1564,x			; SpriteTimerC
+    CMP #$1C
+    BNE .nomouth
+    JSL $02D1F3			; RemoveBerryTile
+    JSL YoshiEatsBerryTrampoline
+.nomouth
+    LDX $0F65
+    LDA $160E,x
+    BNE .mouth3
+    JMP .done
+.mouth3
+    DEC A
+    TAX				; X = Yoshi slot
+    LDA #$01
+    STA $00C2,x			; vanilla routines require mounted state
+    LDA $16
+    PHA
+    LDA $15
+    PHA
+    LDA $96
+    PHA
+    LDA $97
+    PHA
+    LDA $15E9
+    PHA
+    ; P2 pressed/held equivalents of PadPressedA/PadHeldA.
+    LDA $0DA9
+    AND #$40
+    ORA $0DA7
+    STA $16
+    LDA $0DA5
+    AND #$C0
+    ORA $0DA3
+    STA $15
+    STX $15E9			; CurrentSprite = Yoshi slot
+    JSL YoshiMouthTrampoline
+    PLA
+    STA $15E9
+    PLA
+    STA $97
+    PLA
+    STA $96
+    PLA
+    STA $15
+    PLA
+    STA $16
+    LDX $0F65
+    LDA $160E,x
+    BNE .mouth4
+    JMP .done
+.mouth4
+    DEC A
+    TAX
+    STZ $00C2,x			; co-op keeps Luigi's ridden Yoshi at C2=0
+    LDA $15DC,x
+    BEQ .done
+    STZ $15DC,x
+    STZ $1410
+.done
+    PLY
+    PLX
+    RTS
+.egg_xoff
+    db $FA,$06
+.egg_xoff_hi
+    db $FF,$00
+.egg_speeds
+    db $F0,$10
 
 
 ; Net door passage: while NetDoorTimer runs, pull Luigi through the open door

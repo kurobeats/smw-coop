@@ -119,6 +119,11 @@ LDX $0F65
 STX $15E9
 JSR MarioCode
 JSR MAIN_ROUTINE
+LDA $0F63
+BIT #$08
+BNE +
+JSR ExtraYoshiDraw
++
 RTS
 
 LoadCoopSprite:
@@ -164,6 +169,7 @@ LoadCoopSprite:
 		RTS
 		
 	.p2isactive
+		JSL ClearP2YoshiState_L
 		LDA #$0C
 		TSB $0F63			;set sprite: alive and well
 		LDA $94

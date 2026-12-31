@@ -1,3 +1,329 @@
+
+; P2 Yoshi shared-state shadow at $7FAD00 (layout tested in dual suite).
+; P1 globals remain authoritative; P2's shadow is swapped in around YoshiFollow.
+macro YoshiStateSaveP2()
+    LDA $1410
+    STA $7FAD00
+    LDA $141E
+    STA $7FAD01
+    LDA $18E7
+    STA $7FAD02
+    LDA $191B
+    STA $7FAD03
+    LDA $14AA
+    STA $7FAD04
+    LDA $14A3
+    STA $7FAD05
+    LDA $18AC
+    STA $7FAD06
+    LDA $18AE
+    STA $7FAD07
+    LDA $18DC
+    STA $7FAD08
+    LDA $18D4
+    STA $7FAD09
+    LDA $18D5
+    STA $7FAD0A
+    LDA $18D6
+    STA $7FAD0B
+    LDA $18DA
+    STA $7FAD0C
+    LDA $18DE
+    STA $7FAD0D
+endmacro
+macro YoshiStateLoadP2()
+    LDA $7FAD00
+    STA $1410
+    LDA $7FAD01
+    STA $141E
+    LDA $7FAD02
+    STA $18E7
+    LDA $7FAD03
+    STA $191B
+    LDA $7FAD04
+    STA $14AA
+    LDA $7FAD05
+    STA $14A3
+    LDA $7FAD06
+    STA $18AC
+    LDA $7FAD07
+    STA $18AE
+    LDA $7FAD08
+    STA $18DC
+    LDA $7FAD09
+    STA $18D4
+    LDA $7FAD0A
+    STA $18D5
+    LDA $7FAD0B
+    STA $18D6
+    LDA $7FAD0C
+    STA $18DA
+    LDA $7FAD0D
+    STA $18DE
+endmacro
+macro YoshiStateSaveTmp()
+    LDA $1410
+    STA $7FAD30
+    LDA $141E
+    STA $7FAD31
+    LDA $18E7
+    STA $7FAD32
+    LDA $191B
+    STA $7FAD33
+    LDA $14AA
+    STA $7FAD34
+    LDA $14A3
+    STA $7FAD35
+    LDA $18AC
+    STA $7FAD36
+    LDA $18AE
+    STA $7FAD37
+    LDA $18DC
+    STA $7FAD38
+    LDA $18D4
+    STA $7FAD39
+    LDA $18D5
+    STA $7FAD3A
+    LDA $18D6
+    STA $7FAD3B
+    LDA $18DA
+    STA $7FAD3C
+    LDA $18DE
+    STA $7FAD3D
+endmacro
+macro YoshiStateLoadTmp()
+    LDA $7FAD30
+    STA $1410
+    LDA $7FAD31
+    STA $141E
+    LDA $7FAD32
+    STA $18E7
+    LDA $7FAD33
+    STA $191B
+    LDA $7FAD34
+    STA $14AA
+    LDA $7FAD35
+    STA $14A3
+    LDA $7FAD36
+    STA $18AC
+    LDA $7FAD37
+    STA $18AE
+    LDA $7FAD38
+    STA $18DC
+    LDA $7FAD39
+    STA $18D4
+    LDA $7FAD3A
+    STA $18D5
+    LDA $7FAD3B
+    STA $18D6
+    LDA $7FAD3C
+    STA $18DA
+    LDA $7FAD3D
+    STA $18DE
+endmacro
+
+
+
+YoshiMainHookFar:
+    PHX
+    PHY
+    LDY $0F65
+    LDA $160E,y
+    BEQ .notriding
+    DEC A
+    STA $146C
+    CPX $146C
+    BEQ .skipluigi
+    LDA $00C2,x
+    BNE .p1vanilla
+    ; Free Yoshi must not touch Luigi's shared egg-lay timer or freeze state.
+    LDA $18DE
+    PHA
+    LDA #$00
+    STA $18DE
+    JSL YoshiMainTrampoline
+    PLA
+    STA $18DE
+    BRA .done
+.notriding
+    LDA $00C2,x
+    BEQ .callvanilla
+.p1vanilla
+    PHX
+    JSL YoshiMainTrampoline
+    PLX
+    LDA $00C2,x
+    CMP #$02
+    BNE .done
+    ; Vanilla knocked Mario off Yoshi (run-away state 2); keep co-op Yoshi free.
+    LDA #$00
+    STA $00C2,x
+    STA $187A
+    STA $0DC1
+    STA $1594,x
+    STA $151C,x
+    STA $1564,x
+    LDA $160E,x
+    BMI .nocatch
+    CMP #$0C
+    BCS .nocatch
+    TAY
+    LDA #$00
+    STA $15D0,y
+.nocatch
+    LDA #$FF
+    STA $160E,x
+    STZ $14A3
+    STZ $18AC
+    STZ $18AE
+    STZ $18DC
+    STZ $141E
+    STZ $1410
+    STZ $18E7
+    STZ $191B
+    BRA .done
+.callvanilla
+    JSL YoshiMainTrampoline
+.done
+    PLY
+    PLX
+    RTL
+.skipluigi
+    PLY
+    PLX
+    RTL
+
+ReleaseP1Yoshi_L:
+    PHX
+    PHY
+    LDA $0DB3
+    BNE .go
+    JMP .done
+.go
+    LDY #$0B
+.loop
+    LDA $14C8,y
+    CMP #$08
+    BEQ +
+    JMP .next
++
+    LDA $9E,y
+    CMP #$35
+    BEQ +
+    JMP .next
++
+    LDA $00C2,y
+    CMP #$01
+    BEQ +
+    JMP .next
++
+    ; If Yoshi followed Mario offscreen, bring him back beside Luigi's Yoshi.
+    LDA $14D4,y
+    CMP #$02
+    BCS .clamp
+    CMP #$01
+    BNE .noclamp
+    LDA $00D8,y
+    CMP #$C0
+    BCC .noclamp
+.clamp
+    PHY
+    LDX $0F65
+    LDA $160E,x
+    BEQ .clamp_cam
+    DEC A
+    TAX
+    LDA $14C8,x
+    CMP #$08
+    BNE .clamp_cam
+    LDA $9E,x
+    CMP #$35
+    BNE .clamp_cam
+    PLY
+    LDA $D8,x
+    STA $00D8,y
+    LDA $14D4,x
+    STA $14D4,y
+    BRA .clamp_done
+.clamp_cam
+    PLY
+    LDA $1C
+    CLC
+    ADC #$80
+    STA $00D8,y
+    LDA $1D
+    ADC #$00
+    STA $14D4,y
+.clamp_done
+    LDA #$00
+    STA $00AA,y
+    STA $00B6,y
+.noclamp
+    LDA #$00
+    STA $00C2,y
+    LDA $160E,y
+    BMI .nocatch
+    CMP #$0C
+    BCS .nocatch
+    TAX
+    STZ $15D0,x
+.nocatch
+    LDA #$FF
+    STA $160E,y
+    LDA #$00
+    STA $1594,y
+    STA $151C,y
+    STA $1564,y
+.next
+    DEY
+    BMI +
+    JMP .loop
++
+    LDA #$00
+    STA $187A
+    STA $0DC1
+    STZ $14A3
+    STZ $18AC
+    STZ $18AE
+    STZ $18DC
+    STZ $141E
+    STZ $1410
+    STZ $18E7
+    STZ $191B
+    STZ $14AA
+    STZ $18DE
+.done
+    PLY
+    PLX
+    RTL
+
+YoshiP2Save:
+    %YoshiStateSaveP2()
+    RTS
+YoshiP2Load:
+    %YoshiStateLoadP2()
+    RTS
+YoshiTmpSave:
+    %YoshiStateSaveTmp()
+    RTS
+YoshiTmpLoad:
+    %YoshiStateLoadTmp()
+    RTS
+ClearP2YoshiState_L:
+    PHX
+    LDX #$0D
+.clr
+    LDA #$00
+    STA $7FAD00,x
+    DEX
+    BPL .clr
+    LDA #$00
+    STA $7FAD20
+    STA $7FAD22
+    STA $7FAD26
+    PLX
+    RTL
+
 Mechanics:
 LDA.W $13D4		;Pause Dont Move!
 BNE .shortend
@@ -110,31 +436,16 @@ JSR $C0E7
 RTL
 org $01FFC3
 YoshiMainHook:
-PHX
-LDX $0F65
-LDA $160E,x
-BEQ .notriding
-DEC A
-STA $146C
-PLX
-CPX $146C
-BEQ .skipluigi
-LDA $00C2,x
-BNE .vanilla
-; Free Yoshi must not touch Luigi's shared egg-lay timer or freeze state.
-LDA $18DE
+JSL YoshiMainHookFar
+RTS
+YoshiMainTrampoline:
+PHB
+LDA #$01
 PHA
-STZ $18DE
+PLB
 JSR $EBCA
-PLA
-STA $18DE
-RTS
-.notriding
-PLX
-.vanilla
-JMP $EBCA
-.skipluigi
-RTS
+PLB
+RTL
 org $018636			; sprite main table entry 0x35 -> hook
 dw YoshiMainHook
 pullpc
@@ -1279,6 +1590,8 @@ YoshiFollow:
     LDX $0F65
     LDA $160E,x
     BNE .notzero
+    LDA #$00
+    STA $7FAD20
     JSR ExtraYoshiDraw
     RTS
 .notzero
@@ -1299,11 +1612,32 @@ YoshiFollow:
     BEQ .ok4
     JMP .clear
 .ok4
-    LDA $0DA3
-    BIT #$04			; holding down
-    BEQ .ride
+    ; Shadow P2's shared Yoshi state only when P1 also rides; otherwise keep
+    ; single-P2 globals visible to existing code/tests.
+    LDA $187A
+    BEQ .single_p2
+    JSR YoshiTmpSave
+    JSR YoshiP2Load
+    LDA #$02
+    STA $7FAD20
+    LDA #$01
+    STA $7FAD26
+    BRA .lockcheck
+.single_p2
+    LDA #$01
+    STA $7FAD20
+    LDA #$00
+    STA $7FAD26
+.lockcheck
+    LDA $7FAD22
+    BEQ .nolock
+    DEC A
+    STA $7FAD22
+.nolock
+    LDA $7FAD22
+    BNE .ride
     LDA $0DA9
-    BPL .ride		; down + A hops off
+    BPL .ride		; A hops off, matching Mario
     JMP .dismount
 .ride
     ; CalcDir normally runs later in SUB_GFX, after Mechanics; update the
@@ -1387,6 +1721,19 @@ YoshiFollow:
     JSR YoshiAbilities
     JSR YoshiDraw
     JSR ExtraYoshiDraw
+    JMP .exit_ride
+.exit_ride
+    LDA $7FAD26
+    BEQ .direct_exit
+    ; Tick P2's tongue timer here; vanilla ticks P1's global copy outside this call.
+    LDA $14A3
+    BEQ .notick
+    DEC A
+    STA $14A3
+.notick
+    JSR YoshiP2Save
+    JSR YoshiTmpLoad
+.direct_exit
     LDX $0F65
     RTS
 .walkframes
@@ -1417,10 +1764,15 @@ YoshiFollow:
     LDA #$00
     STA $1594,y
     STA $151C,y
+    STA $1564,y
+    STZ $14A3
     STZ $18AE
     STZ $18AC
+    STZ $18DC
+    STZ $18DE
     LDA #$00
     STA $160E,x
+    STA $7FAD20
     LDA #$C0
     STA $AA,x
     LDA $157C,y
@@ -1432,7 +1784,7 @@ YoshiFollow:
     LDA $14E0,y
     ADC #$00
     STA $14E0,y
-    RTS
+    JMP .exit_ride
 .yoshileft
     LDA $E4,y
     SEC
@@ -1441,7 +1793,7 @@ YoshiFollow:
     LDA $14E0,y
     SBC #$00
     STA $14E0,y
-    RTS
+    JMP .exit_ride
 .clear
     LDA #$00
     STA $160E,x
@@ -1522,13 +1874,14 @@ YoshiAbilities:
     TAX				; X = Yoshi slot
     STZ $15A0,x			; keep tongue drawing enabled on screen
     STZ $186C,x
-    ; Copy Yoshi ability berry result only when set this frame.
+    ; Copy Yoshi ability berry result like SpriteMain_35.
     LDA $141E
-    BEQ .noability
     STA $1410
     STZ $141E
     STZ $18E7
     STZ $191B
+    LDA $1410
+    BEQ .noability
     LDA #$01
     STA $15DC,x
 .noability
@@ -1751,6 +2104,23 @@ NetDoorPass:
 
 ; Draw any status-8 Yoshi not drawn by vanilla (Luigi's ride is drawn above;
 ; vanilla draws the slot in YoshiIsLoose). Also syncs Mario's ridden Yoshi.
+; Returns Z=0 if Mario is at/below the kill line (16-bit Y >= $01C0).
+CheckP1Offscreen:
+    LDA $97
+    CMP #$02
+    BCS .yes
+    CMP #$01
+    BNE .no
+    LDA $96
+    CMP #$C0
+    BCS .yes
+.no
+    LDA #$00
+    RTS
+.yes
+    LDA #$01
+    RTS
+
 ExtraYoshiDraw:
     LDA $18E2
     BEQ .novanilla
@@ -1829,12 +2199,22 @@ ExtraYoshiDraw:
     LDA #$00
     STA $154C,y
 .coolok
+    STY $14C4
     TYA
     CMP $14C1
     BNE .notv
+    ; Vanilla-drawn slot: release P1 Yoshi if Mario fell below the kill line.
+    LDA $00C2,y
+    CMP #$01
+    BEQ .vancheck
     JMP .next
+.vancheck
+    JSR CheckP1Offscreen
+    BNE .vanrel
+    JMP .next
+.vanrel
+    JMP .release_offscreen
 .notv
-    STY $14C4
     LDX $0F65
     LDA $160E,x
     BEQ .notluigi
@@ -1845,8 +2225,17 @@ ExtraYoshiDraw:
 .notluigi
     LDY $14C4
     LDA $00C2,y
-    BEQ .free
-    ; Mario's ridden Yoshi: sync to Mario position
+    CMP #$01
+    BEQ .check_offscreen
+    JMP .free
+.check_offscreen
+    JSR CheckP1Offscreen
+    BNE .offscreen_rel
+    JMP .sync_mario
+.offscreen_rel
+    LDY $14C4
+    JMP .release_offscreen
+.sync_mario
     LDA $157C,y
     TAX
     LDA $94
@@ -1882,7 +2271,66 @@ ExtraYoshiDraw:
     LDA $157C,y
     EOR #$01
     STA $76
-    BRA .draw
+    JMP .draw
+.release_offscreen
+    ; Keep the released Yoshi on solid ground alongside Luigi's Yoshi if possible.
+    PHY
+    LDX $0F65
+    LDA $160E,x
+    BEQ .rel_camera
+    DEC A
+    TAX
+    LDA $14C8,x
+    CMP #$08
+    BNE .rel_camera
+    LDA $9E,x
+    CMP #$35
+    BNE .rel_camera
+    PLY
+    LDA $D8,x
+    STA $00D8,y
+    LDA $14D4,x
+    STA $14D4,y
+    BRA .rel_pos
+.rel_camera
+    PLY
+    LDA $1C
+    CLC
+    ADC #$80
+    STA $00D8,y
+    LDA $1D
+    ADC #$00
+    STA $14D4,y
+.rel_pos
+    LDA #$00
+    STA $00AA,y
+    STA $00B6,y
+    LDA #$00
+    STA $00C2,y
+    STA $187A
+    STA $0DC1
+    STA $1594,y
+    STA $151C,y
+    STA $1564,y
+    LDA $160E,y
+    BMI .rel_nocatch
+    CMP #$0C
+    BCS .rel_nocatch
+    TAX
+    LDA #$00
+    STA $15D0,x
+.rel_nocatch
+    LDA #$FF
+    STA $160E,y
+    STZ $14A3
+    STZ $18AC
+    STZ $18AE
+    STZ $18DC
+    STZ $141E
+    STZ $1410
+    STZ $18E7
+    STZ $191B
+    BRA .free
 .free
     LDY $14C4
     LDA #$00

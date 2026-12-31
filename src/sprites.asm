@@ -1399,6 +1399,8 @@ Sprite35:		;Yoshi
     TYA
     INC A
     STA $160E,x
+    LDA #$06
+    STA $7FAD22
 .ret
     RTS
 

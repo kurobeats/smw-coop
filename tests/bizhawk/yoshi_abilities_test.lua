@@ -338,7 +338,7 @@ local function scenario_flutter_riding()
     string.format("grounded=%d 160E=%d L=%d,%d", rd(0x1588 + lx), rd(0x160E + lx), x16(lx), y16(lx)))
   local max_hold, hold_air, saw_cap = -999, 0, false
   for i = 1, 120 do
-    joypad.set({ A = true }, 2)
+    joypad.set({ B = true }, 2)
     emu.frameadvance()
     local grounded = (rd(0x1588 + lx) & 4) ~= 0
     local aa = s8(0xAA + lx)
@@ -350,7 +350,7 @@ local function scenario_flutter_riding()
     if (not grounded) and aa >= 0x0D then
       -- hold a few more frames to verify the cap is sustained
       for _ = 1, 4 do
-        joypad.set({ A = true }, 2); emu.frameadvance()
+        joypad.set({ B = true }, 2); emu.frameadvance()
         if (rd(0x1588 + lx) & 4) == 0 then
           local a2 = s8(0xAA + lx)
           if a2 > max_hold then max_hold = a2 end

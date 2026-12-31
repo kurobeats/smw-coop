@@ -1,4 +1,9 @@
 pushpc
+org $01EC7E
+NOP #2			; co-op: P1 Yoshi egg lay must not freeze Luigi
+pullpc
+
+pushpc
 org $0190A2
 JSL TurnaroundHijack
 pullpc
@@ -128,6 +133,7 @@ NOP
 pullpc
 
 NewMarioDeath:
+		JSL ReleaseP1Yoshi_L
 		LDA $0F63
 		BIT #$03
 		BEQ .nosfx

@@ -35,6 +35,15 @@ each scenario. No stale `C:/Users/kurob/*.state` or PNG files are used.
   `$2C`), and the same egg lay with a second free Yoshi active (asserts the
   shared `$18DE` countdown lasts ~31 frames, one egg, no `$9D` freeze).
   Expected: `SUMMARY pass=64 fail=0`.
+- `yoshi_dual_yoshi_test.lua` - two-Yoshi-on-screen suite from a clean boot
+  (own output dir `C:/Users/kurob/smw-coop-dual-results`): mounts Mario and
+  Luigi on separate Yoshis in P1-first/P2-first/simultaneous orders; both
+  move/jump/flutter; independent dismount/remount (P1 A, P2 A parity plus
+  legacy Down+A); both extend tongues, catch/eat enemies simultaneously and
+  staggered, hold/spit; both eat pink berries and lay their own eggs
+  sequentially/simultaneously; shell ability parity; independent hurt/death
+  cleanup; baby bounce; two-Yoshi OAM/render/DMA scan. Expected:
+  `SUMMARY pass=236 fail=0`.
 - `lag_measure.lua` - frame-time/lag measurement over riding, busy
   single-Yoshi (including count-matched active-11 controls), hidden-Yoshi and
   input scenarios; reports per-condition wall time, emu FPS and frame spikes.
@@ -63,9 +72,10 @@ ssh -o BatchMode=yes kurob@junkrat "mkdir C:\\Users\\kurob\\smw-coop-test-result
 # run sequentially through existing local wrapper (/tmp/runbiz.sh)
 /tmp/runbiz.sh tests/bizhawk/yoshi_test.lua C:/Users/kurob/smw-coop-test-results/yoshi_test.log 120
 
-# optional abilities regression run (own output dir)
+# optional abilities regression run (own output dirs)
 /tmp/runbiz.sh tests/bizhawk/yoshi_abilities_test.lua C:/Users/kurob/smw-coop-abilities-results/yoshi_abilities.log 180
 /tmp/runbiz.sh tests/bizhawk/yoshi_tongue_test.lua C:/Users/kurob/smw-coop-tongue-results/yoshi_tongue.log 180
+/tmp/runbiz.sh tests/bizhawk/yoshi_dual_yoshi_test.lua C:/Users/kurob/smw-coop-dual-results/yoshi_dual.log 180
 scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-abilities-results/*" build/test-results/
 
 # optional lag measurement run
@@ -80,7 +90,15 @@ scp -q -o BatchMode=yes "kurob@junkrat:C:/Users/kurob/smw-coop-test-results/*" b
 
 Current expected result: `SUMMARY pass=302 fail=0 expected_fail=0` for
 `yoshi_test.lua`, `SUMMARY pass=169 fail=0` for `yoshi_abilities_test.lua`,
-and `SUMMARY pass=64 fail=0` for `yoshi_tongue_test.lua`.
+`SUMMARY pass=64 fail=0` for `yoshi_tongue_test.lua`, and
+`SUMMARY pass=236 fail=0` for `yoshi_dual_yoshi_test.lua`.
+
+P2 dismount matches P1 (`A`); legacy `Down+A` also dismounts. Use `B` for
+normal Luigi jumps/flutter tests (on-foot `A` is spin jump; while mounted `A`
+dismounts like Mario). In the dual suite, P1's ridden Yoshi is drawn by vanilla
+player code and can lag `$15EA` by one frame, so visible-pair checks scan live
+OAM; two manually spawned kicked shells are cleared before the final Yoshi OAM
+pair invariant.
 
 `mechanics_dismount_no_remount_60f` enforces the dismount regression: `$160E`
 clears and stays 0 for 60 frames with no input, and Yoshi stays status 8/free

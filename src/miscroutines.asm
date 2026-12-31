@@ -186,6 +186,7 @@ STA $160E,x
 PLA
 DEC A
 TAY
+JSR CleanupP2YoshiDrop
 LDA #$A0
 STA $00AA,y
 LDA #$08
@@ -251,6 +252,39 @@ RTS
 ;
 ;;;;;;;;;
 
+
+; Cleanup P2 Yoshi mouth/caught state on hurt, death or dismount.
+; Y = Yoshi slot; preserves X/Y.
+CleanupP2YoshiDrop:
+PHX
+PHY
+LDA $160E,y
+BMI .nocatch
+CMP #$0C
+BCS .nocatch
+TAX
+STZ $15D0,x
+.nocatch
+LDA #$FF
+STA $160E,y
+LDA #$00
+STA $1594,y
+STA $151C,y
+STA $1564,y
+STA $7FAD05
+STA $7FAD06
+STA $7FAD07
+STA $7FAD08
+STA $7FAD0D
+LDA $0DB3
+BEQ .done
+LDA #$00
+STA $7FAD20
+.done
+PLY
+PLX
+RTS
+
 KillLuigi:
 LDA $0F63
 AND #$0C
@@ -259,7 +293,13 @@ BNE .end
 PHX
 LDX $0F65				; Get sprite index
 STZ $1588,x				; Clear player blocked status
+LDA $160E,x
 STZ $160E,x				; Release Yoshi so his main resumes
+DEC A
+BMI .noyoshi
+TAY
+JSR CleanupP2YoshiDrop
+.noyoshi
 LDA #$90				; Set upward Y speed
 STA $AA,x
 STZ $B6,x				; Zero X speed

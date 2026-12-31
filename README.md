@@ -29,7 +29,10 @@ What this build adds compared to the original repo
   - Carry/kick for shells, throw blocks, Yoshi eggs; Yoshi riding with
     mounting, flutter jump, dismount, damage protection, Yoshi graphics,
     P2 tongue/eating/swallowing/spitting and berry-rule egg laying, plus baby
-    Yoshi bounce and net-door punching/passage.
+    Yoshi bounce and net-door punching/passage. Two players can ride separate
+    Yoshis at once with independent tongue/eating/egg/shell-ability state;
+    Luigi's dismount key matches Mario (`A`), with `Down+A` kept as a legacy
+    shortcut.
 - **Existing behaviour kept:** simultaneous 2-player co-op, separate P1/P2
   graphics (`!SEPERATEGFX`), item box drop, custom status bar/OW handling,
   and the 3-player/small-player build flags.
@@ -37,11 +40,12 @@ What this build adds compared to the original repo
 Automated BizHawk regression coverage lives in `tests/bizhawk/` (Luigi Yoshi
 rendering/OAM/VRAM, mount/dismount, hurt/death, flutter, baby bounce, net
 door, egg hatch/block spawn, tongue/eat/spit/egg laying, two-Yoshi and lag
-scenarios).
+scenarios, plus the dual-Yoshi-on-screen suite covering both players' mount,
+dismount, movement, flutter, tongues/eating/spitting, berries/eggs, shell
+abilities, damage/death, baby bounce, and OAM/render checks).
 
 Known limitations: tested in BizHawk via scripted emulator tests, not yet on
 real SNES hardware/OBS capture; dense scenes with 11 active sprites slow down
 in both riding and count-matched control runs (scene CPU load, not
 riding-specific); a non-Yoshi multi-tile sprite at full OAM can still overflow
-the last sprite OAM entry; if both players ride Yoshis at once they still
-share vanilla global mouth/berry/egg-lay timers.
+the last sprite OAM entry.

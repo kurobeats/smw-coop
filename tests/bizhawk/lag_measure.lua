@@ -161,17 +161,25 @@ local function mount_jump(fy, lx)
   wr(0x14D4 + lx, ((y16(fy) + 16) >> 8) & 0xFF)
   wr(0xAA + lx, 0)
   wr(0xB6 + lx, 0)
-  for _ = 1, 12 do
-    emu.frameadvance()
-    if (rd(0x1588 + lx) & 4) ~= 0 and rd(0x14C8 + fy) == 8 then break end
-  end
+  -- Placing Luigi beside Yoshi can mount him without input; wait for either
+  -- mount or a grounded stance, then tap A once. P2 A now dismounts while
+  -- riding, so holding it would remount/dismount.
   local mounted_at = nil
-  for i = 1, 12 do
-    joypad.set({ A = true }, 2)
+  for _ = 1, 30 do
     emu.frameadvance()
-    if rd(0x160E + lx) ~= 0 then mounted_at = i; break end
+    if rd(0x160E + lx) ~= 0 then mounted_at = 0; break end
+    if (rd(0x1588 + lx) & 4) ~= 0 and (rd(0x1588 + fy) & 4) ~= 0
+        and rd(0x14C8 + fy) == 8 then break end
   end
-  joypad.set({}, 2)
+  release_all()
+  if not mounted_at then
+    for i = 1, 30 do
+      if i == 1 then joypad.set({ A = true }, 2) else joypad.set({}, 2) end
+      emu.frameadvance()
+      if rd(0x160E + lx) ~= 0 then mounted_at = i; break end
+    end
+  end
+  release_all()
   return mounted_at
 end
 
